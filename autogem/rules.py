@@ -1,0 +1,24 @@
+from .config import settings
+
+def tender_screen(analysis: dict) -> dict:
+    reasons=[]
+    if settings.exclude_emd and analysis.get("emd_required") is True:
+        reasons.append("EMD is required; excluded by your preference.")
+    if settings.exclude_epbg and analysis.get("epbg_required") is True:
+        reasons.append("EPBG is required; excluded by default policy.")
+    haystack=" ".join([str(analysis.get("summary","")),str(analysis.get("fit_reason",""))," ".join(map(str,analysis.get("eligibility",[])))," ".join(map(str,analysis.get("risks",[])))," ".join(map(str,analysis.get("commercial_terms",[])))]).lower()
+    found=[term for term in settings.exclude_terms if term in haystack]
+    if found: reasons.append("Configured exclusion term(s) detected: "+", ".join(found))
+    if analysis.get("ome_mentioned"): reasons.append("OME is mentioned; clarify the exact condition before proceeding.")
+    return {"eligible_for_preparation":not reasons,"exclusion_reasons":reasons,"manual_review_required":True}
+
+def required_checks(analysis: dict, requirements: list, items: list) -> list[str]:
+    checks=[]
+    if not analysis.get("tender_reference") or analysis.get("tender_reference")=="Not stated": checks.append("Tender reference is missing or unverified.")
+    if not analysis.get("submission_deadline") or analysis.get("submission_deadline")=="Not stated": checks.append("Submission deadline is missing or unverified.")
+    missing=[r["requirement"] for r in requirements if r["mandatory"] and r["status"]!="Matched"]
+    if missing: checks.append("Mandatory company documents missing: "+", ".join(missing))
+    needs=[i["item_name"] for i in items if i["unit_price"] is None or i["price_status"]!="Confirmed by owner"]
+    if needs: checks.append("Product prices need owner confirmation: "+", ".join(needs))
+    checks += ["Verify every requirement against the original GeM tender and corrigenda.","Verify GST, HSN, tax treatment, delivery, warranty, specifications and all declarations.","Final portal submission/auction action must be performed manually by the supplier."]
+    return checks
