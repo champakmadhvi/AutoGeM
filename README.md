@@ -6,7 +6,7 @@ AutoGeM helps a small supplier understand GeM tenders, organize company document
 - No CAPTCHA, OTP, login-control, or portal-security bypass.
 - No automatic final bid submission, auction bid, declaration, or legally binding acceptance.
 - Every package requires explicit human review and approval tied to a package version. Actual portal actions stay manual.
-- EMD/EPBG tenders are excluded by default. “OME” is flagged conservatively until its exact meaning is confirmed.
+- EMD/EPBG tenders are excluded by default. OEM authorization/certificate-required tenders are excluded by default; a mere OEM mention is flagged for manual review.
 - AI output is a draft. Verify tender/corrigenda, eligibility, taxes, prices, product equivalence and declarations.
 
 ## Features
@@ -16,7 +16,7 @@ AutoGeM helps a small supplier understand GeM tenders, organize company document
 - Import tender PDFs, DOCX, XLSX, CSV, TXT and Markdown downloaded manually from GeM.
 - AI-assisted requirement extraction and bid/no-bid screening.
 - Reuse company documents marked verified/current.
-- Price book prompts the supplier to confirm missing prices and remembers approved values.
+- Price book stores owner-confirmed base prices before GST and GST-inclusive prices separately, with the GST rate.
 - Generate draft response DOCX, tender review PDF and commercial schedule XLSX.
 - Second-pass AI review, deterministic completeness checks and explicit approval gate.
 
