@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 import streamlit as st
-from autogem.config import settings
+from autogem.config import settings, DEFAULT_CATEGORIES
+from autogem.pricing import inclusive_price
 from autogem import db
 from autogem.documents import store_upload,extract_text,supported_file,COMPANY_DIR,TENDER_DIR
 from autogem.ai import analyze_tender,second_pass_review
@@ -34,8 +35,8 @@ elif page=="Company profile":
     with st.form("company"):
         vals={k:st.text_input(label,value=old.get(k,"")) for k,label in fields.items()}
         vals["msme"]=st.checkbox("We are a registered MSME",value=old.get("msme",True))
-        vals["business_categories"]=st.multiselect("Supply categories",["Stationery","Office supplies","Computer / IT supplies","Housekeeping / cleaning materials"],default=old.get("business_categories",["Stationery","Office supplies","Computer / IT supplies","Housekeeping / cleaning materials"]))
-        vals["additional_capabilities"]=st.text_area("Other verified capabilities, brands and service areas",value=old.get("additional_capabilities",""))
+        vals["business_categories"]=st.multiselect("Supply categories",DEFAULT_CATEGORIES,default=old.get("business_categories",DEFAULT_CATEGORIES))
+        vals["additional_capabilities"]=st.text_area("Other verified capabilities, brands and service areas",value=old.get("additional_capabilities","Corrugated boxes, Thermosheets EPS, Packaging materials"))
         if st.form_submit_button("Save company profile",type="primary"):
             db.save_company(vals); st.success("Company profile saved locally.")
 
@@ -45,7 +46,7 @@ elif page=="Company documents":
     with st.form("doc_upload",clear_on_submit=True):
         f=st.file_uploader("Choose a company document",type=["pdf","docx","xlsx","xlsm","txt","md","csv"])
         name=st.text_input("Document name")
-        dtype=st.selectbox("Document type",["Udyam / MSME certificate","GST registration certificate","PAN","ITR / financial statements","CA turnover certificate","Past performance / work orders","Authorization / OEM certificate","ISO / quality certificate","Non-blacklisting declaration","Bank details / cancelled cheque","Experience certificate","Other"])
+        dtype=st.selectbox("Document type",["Udyam / MSME certificate","GST registration certificate","PAN","ITR / financial statements","CA turnover certificate","Past performance / work orders","OEM authorization letter / certificate","OEM undertaking","ISO / quality certificate","Non-blacklisting declaration","Bank details / cancelled cheque","Experience certificate","Other"])
         status=st.selectbox("Verification status",["Needs review","Verified/current","Expired","Do not use"])
         issue=st.text_input("Issue date (YYYY-MM-DD, optional)"); expiry=st.text_input("Expiry date (YYYY-MM-DD, optional)")
         notes=st.text_area("Notes")
@@ -69,13 +70,13 @@ elif page=="Product price book":
     with st.form("product",clear_on_submit=True):
         name=st.text_input("Product name"); brand=st.text_input("Brand"); spec=st.text_input("Specification / model")
         unit=st.text_input("Unit",value="Nos"); hsn=st.text_input("HSN (if known)"); gst=st.text_input("GST rate (verify)")
-        price=st.number_input("Approved unit price (₹)",min_value=0.0,step=1.0)
-        validity=st.text_input("Price valid until (YYYY-MM-DD)"); notes=st.text_area("Supplier quote / notes")
+        price=st.number_input("Base unit price before GST (₹)",min_value=0.0,step=1.0)
+        validity=st.text_input("Price valid until (YYYY-MM-DD)"); inclusive=st.number_input("GST-inclusive unit price (₹)",min_value=0.0,step=1.0); notes=st.text_area("Supplier quote / notes")
         confirmed=st.checkbox("I confirm this price for future draft calculations.")
         if st.form_submit_button("Save approved price"):
-            if not name.strip() or price<=0 or not confirmed: st.error("Enter a product name, positive price, and confirm it.")
+            if not name.strip() or price<=0 or inclusive<=0 or not gst.strip() or not confirmed: st.error("Enter name, base price, GST rate, inclusive price and confirm them.")
             else:
-                db.upsert_product({"name":name.strip(),"brand":brand,"specification":spec,"unit":unit,"hsn":hsn,"gst_rate":gst,"unit_price":price,"currency":"INR","price_valid_until":validity,"confirmed":1,"notes":notes})
+                db.upsert_product({"name":name.strip(),"brand":brand,"specification":spec,"unit":unit,"hsn":hsn,"gst_rate":gst,"unit_price":price,"gst_inclusive_price":inclusive,"currency":"INR","price_valid_until":validity,"confirmed":1,"notes":notes})
                 st.success("Saved in your local price book.")
     products=db.list_products()
     if products: st.dataframe([dict(p) for p in products],use_container_width=True,hide_index=True)
@@ -128,14 +129,18 @@ elif page=="Tender desk":
                 catalog=db.list_products()
                 match=next((p for p in catalog if p["name"].strip().lower()==item["item_name"].strip().lower() and p["confirmed"]),None)
                 st.markdown(f"**{item['item_name']}** · {item['specification']} · Qty {item['quantity']} {item['unit']}")
-                price=st.number_input(f"Your unit price (₹) — {item['item_name']}",min_value=0.0,value=float(match["unit_price"]) if match else 0.0,step=1.0,key=f"price_{item['id']}")
+                price=st.number_input(f"Base unit price before GST (₹) — {item['item_name']}",min_value=0.0,value=float(match["unit_price"]) if match else 0.0,step=1.0,key=f"price_{item['id']}")
                 gst=st.text_input(f"GST rate — {item['item_name']}",value=(match["gst_rate"] if match else item["gst_rate"]),key=f"gst_{item['id']}")
-                remember=st.checkbox("Remember this price in my price book",value=False,key=f"remember_{item['id']}")
+                inclusive_default=float(match["gst_inclusive_price"] or 0) if match and match["gst_inclusive_price"] is not None else 0.0
+                inclusive=st.number_input(f"GST-inclusive unit price (₹) — {item['item_name']}",min_value=0.0,value=inclusive_default,step=1.0,key=f"inclusive_{item['id']}")
+                calculated=inclusive_price(price,gst)
+                if calculated is not None: st.caption(f"Calculated base + GST: ₹{calculated:,.2f}. Confirm the actual commercial price.")
+                remember=st.checkbox("Remember both prices in my price book",value=False,key=f"remember_{item['id']}")
                 if st.button(f"Confirm owner price — {item['item_name']}",key=f"confirm_{item['id']}"):
-                    if price<=0: st.error("Price must be above zero.")
+                    if price<=0 or inclusive<=0 or not gst.strip(): st.error("Enter and confirm both prices and a GST rate.")
                     else:
                         with db.connect() as con:
-                            con.execute("UPDATE tender_items SET unit_price=?,gst_rate=?,price_status='Confirmed by owner' WHERE id=?",(price,gst,item["id"]))
+                            con.execute("UPDATE tender_items SET unit_price=?,gst_inclusive_price=?,gst_rate=?,price_status='Confirmed by owner' WHERE id=?",(price,inclusive,gst,item["id"]))
                         if remember:
                             db.upsert_product({"name":item["item_name"],"brand":"","specification":item["specification"],"unit":item["unit"],"hsn":"","gst_rate":gst,"unit_price":price,"currency":"INR","price_valid_until":"","confirmed":1,"notes":"Owner-confirmed from tender pricing."})
                         st.success("Price recorded.")
@@ -191,7 +196,7 @@ elif page=="Settings":
     st.subheader("Settings and policy")
     st.write("Gemini API key:", "Configured" if settings.gemini_api_key else "Not configured")
     st.write("Model:",settings.gemini_model)
-    st.write("Exclude EMD:",settings.exclude_emd,"· Exclude EPBG:",settings.exclude_epbg)
+    st.write("Exclude EMD:",settings.exclude_emd,"· Exclude EPBG:",settings.exclude_epbg,"· Exclude OEM-required:",settings.exclude_oem)
     st.write("Extra exclusion terms:",", ".join(settings.exclude_terms))
-    st.warning("OME meaning has not been confirmed. Any detected OME mention is flagged for review; verify the exact GeM clause before relying on exclusion.")
+    st.warning("OEM authorization/certificate requirements trigger exclusion when explicitly mandatory. Mere OEM/brand mentions are flagged for manual review.")
     st.caption("Data is stored locally under data/ and generated/. Keep backups secure.")
