@@ -72,6 +72,8 @@ elif page=="Product price book":
         unit=st.text_input("Unit",value="Nos"); hsn=st.text_input("HSN (if known)"); gst=st.text_input("GST rate (verify)")
         price=st.number_input("Base unit price before GST (₹)",min_value=0.0,step=1.0)
         validity=st.text_input("Price valid until (YYYY-MM-DD)"); inclusive=st.number_input("GST-inclusive unit price (₹)",min_value=0.0,step=1.0); notes=st.text_area("Supplier quote / notes")
+        expected_inclusive=inclusive_price(price,gst)
+        if expected_inclusive is not None: st.caption(f"Base + GST calculation: ₹{expected_inclusive:,.2f}. Compare with the actual quoted inclusive price before saving.")
         confirmed=st.checkbox("I confirm this price for future draft calculations.")
         if st.form_submit_button("Save approved price"):
             if not name.strip() or price<=0 or inclusive<=0 or not gst.strip() or not confirmed: st.error("Enter name, base price, GST rate, inclusive price and confirm them.")
@@ -120,6 +122,8 @@ elif page=="Tender desk":
             if screening.get("eligible_for_preparation",True): st.success("No configured exclusion detected; not a legal eligibility certification.")
             else: st.error("Excluded by your preference: "+" ".join(screening.get("exclusion_reasons",[])))
             st.write(analysis.get("summary","")); st.write("Fit score:",analysis.get("fit_score"),"—",analysis.get("fit_reason",""))
+            for flag in screening.get("review_flags",[]): st.warning(flag)
+            if analysis.get("oem_requirement_details"): st.info("OEM clause extracted by AI: "+str(analysis.get("oem_requirement_details")))
             with st.expander("Risks and clarifications",expanded=True):
                 st.write("Risks",analysis.get("risks",[])); st.write("Clarifications",analysis.get("clarifications",[]))
             st.subheader("Product quantities and prices")
