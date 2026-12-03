@@ -20,7 +20,7 @@ def generate_package(tender,analysis,requirements,items,review,version):
     doc.add_heading("Mandatory document checklist",1)
     for r in requirements: doc.add_paragraph(f"{r['requirement']} — {r['status']}",style="List Bullet")
     doc.add_heading("Commercial schedule",1)
-    for x in items: doc.add_paragraph(f"{x['item_name']} | Qty {x['quantity']} {x['unit']} | Unit price {x['unit_price']} | GST {x['gst_rate']} | {x['price_status']}")
+    for x in items: doc.add_paragraph(f"{x['item_name']} | Qty {x['quantity']} {x['unit']} | Base price {x['unit_price']} | GST {x['gst_rate']} | GST-inclusive price {x.get('gst_inclusive_price')} | {x['price_status']}")
     doc.add_heading("Independent AI review",1)
     for group in ("issues","missing_checks","unsupported_claims","arithmetic_or_consistency_flags"):
         doc.add_heading(group.replace("_"," ").title(),2)
@@ -28,10 +28,10 @@ def generate_package(tender,analysis,requirements,items,review,version):
     doc.add_paragraph("Human verification and manual portal action required.")
     docx=folder/"draft_response.docx"; doc.save(docx)
     wb=Workbook(); ws=wb.active; ws.title="Commercial Schedule"
-    ws.append(["Item","Specification","Quantity","Unit","Unit Price (INR)","GST Rate","Line Total (pre-tax)","Price status"])
+    ws.append(["Item","Specification","Quantity","Unit","Base Unit Price (INR)","GST Rate","GST-inclusive Unit Price (INR)","Base Line Total","GST-inclusive Line Total","Price status"])
     for x in items:
         q=x.get("quantity") or 0; p=x.get("unit_price")
-        ws.append([x["item_name"],x.get("specification",""),q,x.get("unit","Nos"),p,x.get("gst_rate",""),q*p if p is not None else None,x.get("price_status","")])
+        ws.append([x["item_name"],x.get("specification",""),q,x.get("unit","Nos"),p,x.get("gst_rate",""),x.get("gst_inclusive_price"),q*p if p is not None else None,q*x.get("gst_inclusive_price") if x.get("gst_inclusive_price") is not None else None,x.get("price_status","")])
     ws.freeze_panes="A2"; ws.auto_filter.ref=ws.dimensions
     xlsx=folder/"commercial_schedule.xlsx"; wb.save(xlsx)
     styles=getSampleStyleSheet(); story=[Paragraph("GeM Tender Preparation — DRAFT",styles["Title"]),Paragraph("Not submitted. Human verification required.",styles["Heading2"]),Spacer(1,5*mm)]
