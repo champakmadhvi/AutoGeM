@@ -146,7 +146,7 @@ elif page=="Tender desk":
                         with db.connect() as con:
                             con.execute("UPDATE tender_items SET unit_price=?,gst_inclusive_price=?,gst_rate=?,price_status='Confirmed by owner' WHERE id=?",(price,inclusive,gst,item["id"]))
                         if remember:
-                            db.upsert_product({"name":item["item_name"],"brand":"","specification":item["specification"],"unit":item["unit"],"hsn":"","gst_rate":gst,"unit_price":price,"currency":"INR","price_valid_until":"","confirmed":1,"notes":"Owner-confirmed from tender pricing."})
+                            db.upsert_product({"name":item["item_name"],"brand":"","specification":item["specification"],"unit":item["unit"],"hsn":"","gst_rate":gst,"unit_price":price,"gst_inclusive_price":inclusive,"currency":"INR","price_valid_until":"","confirmed":1,"notes":"Owner-confirmed from tender pricing."})
                         st.success("Price recorded.")
             st.subheader("Mandatory documents")
             requirements=db.list_requirements(tid)
