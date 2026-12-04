@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListView,
     QListWidget,
     QListWidgetItem,
     QMainWindow,
@@ -300,10 +301,10 @@ class MainWindow(QMainWindow):
     def _make_chip_list() -> QListWidget:
         chips = QListWidget()
         chips.setObjectName("chipList")
-        chips.setFlow(QListWidget.LeftToRight)
+        chips.setFlow(QListView.Flow.LeftToRight)
         chips.setWrapping(True)
-        chips.setResizeMode(QListWidget.Adjust)
-        chips.setMovement(QListWidget.Static)
+        chips.setResizeMode(QListView.ResizeMode.Adjust)
+        chips.setMovement(QListView.Movement.Static)
         chips.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         chips.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
         chips.setMinimumHeight(72)
