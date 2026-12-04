@@ -44,6 +44,24 @@ Qt WebEngine supplies the embedded Chromium engine. Playwright connects to that 
 - CAPTCHA, OTP and other security checks are manual. AutoGeM does not attempt to bypass them.
 - Review tender information yourself. This tool does not submit bids, place auction bids, or make commitments on your behalf.
 
+## Logs and external browser diagnostic
+
+The desktop app writes timestamped activity and exception details to
+`%USERPROFILE%\\AutoGeM\\logs\\autogem.log` (rotating log files are kept beside it).
+
+To inspect the current GeM page in a **separate standalone Chromium browser**, independent
+of the Qt desktop app, install Playwright's browser once and run:
+
+```powershell
+python -m playwright install chromium
+python tools/gem_browser_diagnostic.py
+```
+
+The diagnostic opens GeM visibly, records navigation/console/network errors, screenshots
+the page, and reports the form controls and dropdown options it can see. It does not sign in,
+solve CAPTCHA, or bypass security checks. Diagnostic output is written to
+`%USERPROFILE%\\AutoGeM\\logs\\external_browser_diagnostic.log`.
+
 ## Output
 
 ```text
