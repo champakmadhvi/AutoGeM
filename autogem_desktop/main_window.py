@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import re
 from pathlib import Path
 
@@ -104,6 +105,13 @@ class MainWindow(QMainWindow):
         self.title_browser = GeMBrowser(self.data_dir, self.profile, self, "https://gem.gov.in/")
         self.tabs.addTab(self.location_browser, "Location search tab")
         self.tabs.addTab(self.title_browser, "Title search tab")
+        # Give each Chromium target a stable identity. CDP page ordering is not guaranteed.
+        self.location_browser.loadFinished.connect(
+            lambda _ok: self.location_browser.page().runJavaScript("window.name = 'autogem-location'")
+        )
+        self.title_browser.loadFinished.connect(
+            lambda _ok: self.title_browser.page().runJavaScript("window.name = 'autogem-title'")
+        )
         center_layout.addWidget(self.tabs, 1)
         self.login_status = QLabel("Sign in to GeM here. Complete login, OTP and CAPTCHA manually.")
         self.login_status.setObjectName("muted")
@@ -205,6 +213,7 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Download started: {path}", 8000)
 
     def _append_activity(self, message: str):
+        logging.getLogger(__name__).info("%s", message)
         self.activity.append(message)
         self.statusBar().showMessage(message, 8000)
 
@@ -227,6 +236,10 @@ class MainWindow(QMainWindow):
                 QMessageBox.warning(self, "Invalid date", "Dates must use YYYY-MM-DD format.")
                 return
 
+        logging.getLogger(__name__).info(
+            "Starting parallel run: state=%r cities=%r title_regex=%r dates=%r..%r",
+            state, cities, pattern, self.from_date.text().strip(), self.to_date.text().strip(),
+        )
         self.location_browser.navigate_to("https://gem.gov.in/")
         self.title_browser.navigate_to("https://gem.gov.in/")
         self.worker = ScrapeWorker(
@@ -278,6 +291,7 @@ class MainWindow(QMainWindow):
         self._append_activity(f"Output folder: {self.data_dir / 'results'}")
 
     def _search_failed(self, message: str):
+        logging.getLogger(__name__).error("Search worker failed: %s", message)
         self.start_button.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.continue_button.setEnabled(False)
@@ -285,6 +299,7 @@ class MainWindow(QMainWindow):
         self._append_activity(message)
 
     def closeEvent(self, event):
+        logging.getLogger(__name__).info("Application closing")
         if self.worker and self.worker.isRunning():
             self.worker.stop()
             self.worker.wait(3000)
