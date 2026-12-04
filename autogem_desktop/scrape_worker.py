@@ -104,6 +104,12 @@ class ScrapeWorker(QThread):
                 return_exceptions=True,
             )
             errors = [str(item) for item in results if isinstance(item, BaseException)]
+            for workflow_name, outcome in zip(("location", "title"), results):
+                if isinstance(outcome, BaseException):
+                    logging.getLogger(__name__).error(
+                        "%s workflow failed", workflow_name,
+                        exc_info=(type(outcome), outcome, outcome.__traceback__),
+                    )
             payload = {
                 "location": results[0] if not isinstance(results[0], BaseException) else None,
                 "title": results[1] if not isinstance(results[1], BaseException) else None,
