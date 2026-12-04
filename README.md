@@ -1,55 +1,60 @@
-# AutoGeM — Desktop application
+# AutoGeM — GeM desktop tender search
 
-AutoGeM is being rebuilt from a clean starting point as a native desktop application. This first milestone contains the desktop shell and an embedded Chromium browser powered by Qt WebEngine.
+AutoGeM is a native Windows desktop application built with PySide6 and Qt WebEngine. It embeds two GeM browser tabs that share one persistent local browser profile. Playwright attaches to the existing Qt WebEngine Chromium process through the local Chrome DevTools Protocol (CDP) endpoint; it does not launch a second browser or create a separate login session.
 
-## Current scope
+## Features
 
-- Native desktop window built with PySide6.
-- Embedded Chromium browser opens the official GeM website.
-- Back, forward, reload, address bar and navigation controls.
-- User completes GeM login and CAPTCHA/OTP manually inside the website.
-- Persistent local browser profile.
-- Download prompts let the user choose where to save files.
-- **I've completed login — Done** button marks the login step complete.
+- Two embedded browser tabs using the same persistent GeM profile.
+- Location search accepts a GeM state and comma-separated cities.
+- Bid-title search accepts a Python regular expression matched against GeM BOQ dropdown options (case-insensitive).
+- Both searches run concurrently, one in each tab.
+- Bid number, item details, quantity, start/end dates and document URL extraction.
+- Pagination and duplicate de-duplication.
+- CAPTCHA/security checks pause the relevant workflow. Complete the check manually in its browser tab, then press **I've completed CAPTCHA — Continue**.
+- JSON and item TXT outputs saved under `%USERPROFILE%\AutoGeM\results\`.
 
-**This is the desktop/browser foundation only.** The AI agent, live tender discovery, tender analysis and bid preparation are not implemented yet. The Done button does not start an AI agent in this initial milestone.
+## Setup (Windows 10/11)
 
-AutoGeM does not collect GeM passwords or OTPs, bypass CAPTCHA/security controls, or automatically submit bids or place auction bids.
-
-## Requirements
-
-- Windows 10 or Windows 11 (64-bit)
-- Python 3.11 or 3.12
-- Internet connection
-
-Qt WebEngine bundles its own Chromium engine. It does not embed the separately installed Google Chrome executable.
-
-## Setup on Windows
-
-Open PowerShell in the project folder:
+Use Python 3.11 or 3.12:
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
+playwright install chromium
 python main.py
 ```
 
-## Local data
+Qt WebEngine supplies the embedded Chromium engine. The Playwright browser installation command is not used to launch another browser; Playwright connects to Qt WebEngine over CDP.
 
-The browser profile and downloads are stored under:
+## Usage
+
+1. Launch AutoGeM and complete GeM sign-in manually in either tab. Both tabs share the same local profile.
+2. Enter the state name and city names (comma-separated), e.g. `MAHARASHTRA` and `MUMBAI, PUNE`.
+3. Enter a title regex, e.g. `(stationery|printing|housekeeping)`.
+4. Select **Start both searches**. Location and title workflows run at the same time in separate tabs.
+5. If CAPTCHA or a security challenge appears, complete it manually in the corresponding embedded tab and press **I've completed CAPTCHA — Continue**.
+
+## CDP security and limitations
+
+- CDP is bound to `127.0.0.1:9222` only. Do not change this to `0.0.0.0` or expose the debugging port to a network.
+- The browser profile is stored locally in `%USERPROFILE%\AutoGeM\browser_profile\`. It contains session data; never upload or share it.
+- CDP compatibility between Qt WebEngine and Playwright must be verified on the target Windows machine. If the endpoint is unavailable or Qt does not expose both tabs, AutoGeM reports a connection error rather than silently opening a separate browser.
+- GeM may change its page selectors or require additional human verification. Such cases may need scraper updates.
+- CAPTCHA, OTP and other security checks are manual. AutoGeM does not attempt to bypass them.
+- Review tender information yourself. This tool does not submit bids, place auction bids, or make commitments on your behalf.
+
+## Output
 
 ```text
 %USERPROFILE%\AutoGeM\
   browser_profile\
+  cache\
   downloads\
-```
-
-The browser profile contains website session data. Keep it private and do not upload it to GitHub or share it.
-
-## Run
-
-```powershell
-python main.py
+  results\
+    bid_by_location.json
+    bid_by_location_items.txt
+    bid_by_title.json
+    bid_by_title_items.txt
 ```
