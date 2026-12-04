@@ -2,11 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from PySide6.QtCore import Qt, QStringListModel
 from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCompleter,
     QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QListWidget,
+    QListWidgetItem,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -18,6 +23,20 @@ from PySide6.QtWidgets import (
 )
 
 from .browser import GeMBrowser
+
+
+SUGGESTED_SEARCHES = [
+    "Mumbai, Maharashtra",
+    "Pune, Maharashtra",
+    "Nagpur, Maharashtra",
+    "Nashik, Maharashtra",
+    "Thane, Maharashtra",
+    "STATIONERY",
+    "STATIONARY",
+    "HOUSEKEEPING",
+    "PRINTING",
+    "PACKING",
+]
 
 
 class MainWindow(QMainWindow):
@@ -49,28 +68,58 @@ class MainWindow(QMainWindow):
         workspace.setSpacing(10)
         root.addLayout(workspace, 1)
 
-        # Left panel: instructions for the future agent workflow.
-        self.instructions_panel = self._make_panel("Agent instructions", 250)
-        instructions_layout = self.instructions_panel.layout()
-        instructions_hint = QLabel(
-            "Describe what the agent should do, any priorities, and special "
-            "conditions for the tender search."
-        )
-        instructions_hint.setObjectName("muted")
-        instructions_hint.setWordWrap(True)
-        self.instructions = QTextEdit()
-        self.instructions.setObjectName("instructions")
-        self.instructions.setPlaceholderText(
-            "Example:\\nFind relevant GeM tenders for the selected locations "
-            "and titles. Prefer active opportunities and note important "
-            "eligibility requirements."
-        )
-        self.instructions.setMinimumHeight(220)
-        instructions_layout.addWidget(instructions_hint)
-        instructions_layout.addWidget(self.instructions, 1)
-        workspace.addWidget(self.instructions_panel)
+        # Left: unified search box with suggestions and a selected-terms list.
+        self.search_panel = self._make_panel("Tender search", 300)
+        search_layout = self.search_panel.layout()
 
-        # Center panel: embedded Chromium browser and its navigation controls.
+        search_hint = QLabel(
+            "Add locations or tender title keywords. Choose a suggestion "
+            "or type your own value."
+        )
+        search_hint.setObjectName("muted")
+        search_hint.setWordWrap(True)
+        search_layout.addWidget(search_hint)
+
+        self.search_input = QLineEdit()
+        self.search_input.setObjectName("searchInput")
+        self.search_input.setPlaceholderText("Search or add a location / title…")
+        self.search_model = QStringListModel(SUGGESTED_SEARCHES, self)
+        self.search_completer = QCompleter(self.search_model, self)
+        self.search_completer.setCaseSensitivity(Qt.CaseInsensitive)
+        self.search_completer.setFilterMode(Qt.MatchContains)
+        self.search_completer.setCompletionMode(QCompleter.PopupCompletion)
+        self.search_input.setCompleter(self.search_completer)
+        search_layout.addWidget(self.search_input)
+
+        self.add_search_button = QPushButton("＋ Add to search")
+        self.add_search_button.setObjectName("primaryButton")
+        search_layout.addWidget(self.add_search_button)
+
+        selected_heading = QLabel("Selected search terms")
+        selected_heading.setObjectName("sectionHeading")
+        search_layout.addWidget(selected_heading)
+
+        self.selected_terms = QListWidget()
+        self.selected_terms.setObjectName("selectedTerms")
+        self.selected_terms.setSelectionMode(QAbstractItemView.SingleSelection)
+        self.selected_terms.setMinimumHeight(180)
+        self.selected_terms.setAlternatingRowColors(True)
+        search_layout.addWidget(self.selected_terms, 1)
+
+        self.remove_search_button = QPushButton("Remove selected")
+        self.remove_search_button.setObjectName("secondaryButton")
+        search_layout.addWidget(self.remove_search_button)
+
+        suggestion_label = QLabel(
+            "Suggestions: Mumbai, Maharashtra · Pune, Maharashtra · "
+            "STATIONERY · HOUSEKEEPING · PRINTING · PACKING"
+        )
+        suggestion_label.setObjectName("muted")
+        suggestion_label.setWordWrap(True)
+        search_layout.addWidget(suggestion_label)
+        workspace.addWidget(self.search_panel)
+
+        # Center: embedded Chromium browser.
         center = QWidget()
         center_layout = QVBoxLayout(center)
         center_layout.setContentsMargins(0, 0, 0, 0)
@@ -112,56 +161,31 @@ class MainWindow(QMainWindow):
         center_layout.addLayout(browser_footer)
         workspace.addWidget(center, 1)
 
-        # Right panel: one or more city/state locations and tender title strings.
-        self.criteria_panel = self._make_panel("Search criteria", 330)
-        criteria_layout = self.criteria_panel.layout()
-
-        criteria_intro = QLabel(
-            "Add one or more locations and title keywords for the tender search."
+        # Right: AI/agent instructions.
+        self.ai_panel = self._make_panel("AI agent", 300)
+        ai_layout = self.ai_panel.layout()
+        ai_hint = QLabel(
+            "Tell the AI agent how to evaluate matching tenders and what "
+            "details to prioritize."
         )
-        criteria_intro.setObjectName("muted")
-        criteria_intro.setWordWrap(True)
-        criteria_layout.addWidget(criteria_intro)
+        ai_hint.setObjectName("muted")
+        ai_hint.setWordWrap(True)
+        ai_layout.addWidget(ai_hint)
 
-        location_heading = QLabel("Locations")
-        location_heading.setObjectName("sectionHeading")
-        criteria_layout.addWidget(location_heading)
-        location_note = QLabel("Enter a city and its state for each location.")
-        location_note.setObjectName("muted")
-        location_note.setWordWrap(True)
-        criteria_layout.addWidget(location_note)
+        self.instructions = QTextEdit()
+        self.instructions.setObjectName("instructions")
+        self.instructions.setPlaceholderText(
+            "Example:\\nFind relevant active tenders for the selected "
+            "locations and titles. Prioritize closing dates, eligibility, "
+            "EMD, required documents, and important conditions."
+        )
+        ai_layout.addWidget(self.instructions, 1)
 
-        self.location_rows = QVBoxLayout()
-        self.location_rows.setSpacing(6)
-        criteria_layout.addLayout(self.location_rows)
-        self.add_location_button = QPushButton("+ Add location")
-        self.add_location_button.setObjectName("secondaryButton")
-        criteria_layout.addWidget(self.add_location_button)
-        self._add_location_row()
-
-        divider = QFrame()
-        divider.setFrameShape(QFrame.HLine)
-        divider.setObjectName("separator")
-        criteria_layout.addWidget(divider)
-
-        title_heading = QLabel("Bid title strings")
-        title_heading.setObjectName("sectionHeading")
-        criteria_layout.addWidget(title_heading)
-        title_note = QLabel("Add each title or keyword separately.")
-        title_note.setObjectName("muted")
-        title_note.setWordWrap(True)
-        criteria_layout.addWidget(title_note)
-
-        self.title_rows = QVBoxLayout()
-        self.title_rows.setSpacing(6)
-        criteria_layout.addLayout(self.title_rows)
-        self.add_title_button = QPushButton("+ Add title")
-        self.add_title_button.setObjectName("secondaryButton")
-        criteria_layout.addWidget(self.add_title_button)
-        self._add_title_row()
-
-        criteria_layout.addStretch(1)
-        workspace.addWidget(self.criteria_panel)
+        self.agent_status = QLabel("Agent is idle · Search terms are not yet connected.")
+        self.agent_status.setObjectName("muted")
+        self.agent_status.setWordWrap(True)
+        ai_layout.addWidget(self.agent_status)
+        workspace.addWidget(self.ai_panel)
 
         self.setCentralWidget(central)
         self.setStatusBar(QStatusBar(self))
@@ -187,42 +211,39 @@ class MainWindow(QMainWindow):
             )
         )
         self.done_button.clicked.connect(self._login_done)
-        self.add_location_button.clicked.connect(self._add_location_row)
-        self.add_title_button.clicked.connect(self._add_title_row)
+
+        self.add_search_button.clicked.connect(self._add_search_term)
+        self.search_input.returnPressed.connect(self._add_search_term)
+        self.search_completer.activated.connect(self._add_suggested_term)
+        self.remove_search_button.clicked.connect(self._remove_selected_term)
 
         self.setStyleSheet("""
             QMainWindow { background: #f3f5f7; }
             QWidget { font-family: Segoe UI, sans-serif; font-size: 9pt; color: #263442; }
             QLabel#brand { color: #145a50; font-size: 21pt; font-weight: 700; }
             QLabel#subtitle { color: #65727e; padding-left: 8px; }
-            QFrame#panel { background: #ffffff; border: 1px solid #dce2e7; border-radius: 9px; }
+            QFrame#panel { background: #ffffff; border: 1px solid #dce2e7; border-radius: 10px; }
             QLabel#panelTitle { color: #1e3b43; font-size: 11pt; font-weight: 700; }
-            QLabel#sectionHeading { color: #1e3b43; font-size: 10pt; font-weight: 700; padding-top: 5px; }
+            QLabel#sectionHeading { color: #1e3b43; font-size: 9pt; font-weight: 700; padding-top: 5px; }
             QLabel#muted { color: #71808d; font-size: 8pt; }
             QLabel#statusText { color: #334155; }
-            QLineEdit, QTextEdit {
-                background: #ffffff; border: 1px solid #cbd3da;
-                border-radius: 6px; padding: 7px; selection-background-color: #b8d9d1;
+            QLineEdit, QTextEdit, QListWidget {
+                background: #ffffff; border: 1px solid #d2dae0;
+                border-radius: 7px; padding: 8px; selection-background-color: #cce5df;
             }
-            QTextEdit#instructions { line-height: 1.3; }
+            QLineEdit#searchInput { min-height: 24px; border: 1px solid #91b7ad; }
+            QListWidget#selectedTerms { background: #fbfcfd; }
+            QListWidget::item { padding: 7px; border-bottom: 1px solid #edf0f2; }
             QPushButton {
                 background: #ffffff; border: 1px solid #cbd3da;
-                border-radius: 6px; padding: 7px 10px;
+                border-radius: 7px; padding: 8px 10px;
             }
             QPushButton:hover { background: #eaf1f0; }
-            QPushButton#secondaryButton {
-                color: #176b5b; border: 1px dashed #8eaaa4;
-                background: #f7fbfa; font-weight: 600;
+            QPushButton#primaryButton, QPushButton#doneButton {
+                background: #176b5b; color: white; border: none; font-weight: 600;
             }
-            QPushButton#removeButton {
-                color: #9b3b3b; padding: 4px 8px; min-width: 25px;
-            }
-            QPushButton#doneButton {
-                background: #176b5b; color: white; border: none;
-                font-weight: 600; padding: 9px 13px;
-            }
-            QPushButton#doneButton:hover { background: #125548; }
-            QFrame#separator { color: #e3e8ec; }
+            QPushButton#primaryButton:hover, QPushButton#doneButton:hover { background: #125548; }
+            QPushButton#secondaryButton { color: #176b5b; background: #f7fbfa; }
         """)
 
     def _make_panel(self, title: str, width: int) -> QFrame:
@@ -231,53 +252,35 @@ class MainWindow(QMainWindow):
         panel.setFixedWidth(width)
         layout = QVBoxLayout(panel)
         layout.setContentsMargins(12, 12, 12, 12)
-        layout.setSpacing(8)
+        layout.setSpacing(9)
         heading = QLabel(title)
         heading.setObjectName("panelTitle")
         layout.addWidget(heading)
         return panel
 
-    def _add_location_row(self) -> None:
-        row = QWidget()
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(5)
+    def _add_search_term(self) -> None:
+        self._append_search_term(self.search_input.text())
 
-        city = QLineEdit()
-        city.setPlaceholderText("City (e.g. Mumbai)")
-        state = QLineEdit()
-        state.setPlaceholderText("State (e.g. Maharashtra)")
-        remove = QPushButton("×")
-        remove.setObjectName("removeButton")
-        remove.setToolTip("Remove this location")
-        row_layout.addWidget(city, 1)
-        row_layout.addWidget(state, 1)
-        row_layout.addWidget(remove)
-        self.location_rows.addWidget(row)
-        remove.clicked.connect(lambda: self._remove_row(row, self.location_rows))
+    def _add_suggested_term(self, value: str) -> None:
+        self._append_search_term(value)
 
-    def _add_title_row(self) -> None:
-        row = QWidget()
-        row_layout = QHBoxLayout(row)
-        row_layout.setContentsMargins(0, 0, 0, 0)
-        row_layout.setSpacing(5)
+    def _append_search_term(self, value: str) -> None:
+        term = value.strip().strip(",")
+        if not term:
+            return
+        existing = {
+            self.selected_terms.item(index).text().casefold()
+            for index in range(self.selected_terms.count())
+        }
+        if term.casefold() not in existing:
+            self.selected_terms.addItem(QListWidgetItem(term))
+        self.search_input.clear()
+        self.search_input.setFocus()
 
-        title = QLineEdit()
-        title.setPlaceholderText(
-            "e.g. STATIONERY, HOUSEKEEPING, PRINTING"
-        )
-        remove = QPushButton("×")
-        remove.setObjectName("removeButton")
-        remove.setToolTip("Remove this title")
-        row_layout.addWidget(title, 1)
-        row_layout.addWidget(remove)
-        self.title_rows.addWidget(row)
-        remove.clicked.connect(lambda: self._remove_row(row, self.title_rows))
-
-    @staticmethod
-    def _remove_row(row: QWidget, layout: QVBoxLayout) -> None:
-        layout.removeWidget(row)
-        row.deleteLater()
+    def _remove_selected_term(self) -> None:
+        row = self.selected_terms.currentRow()
+        if row >= 0:
+            self.selected_terms.takeItem(row)
 
     def _sync_address(self, url: str) -> None:
         self.address.setText(url)
@@ -290,8 +293,8 @@ class MainWindow(QMainWindow):
             self,
             "Login step completed",
             "The login step has been marked complete. The embedded GeM browser "
-            "remains under your control. Search criteria and agent instructions "
-            "are currently UI inputs only; tender automation is not connected yet.",
+            "remains under your control. Search terms and AI instructions are "
+            "currently UI inputs only; tender automation is not connected yet.",
         )
         self.login_status.setText(
             "Login step marked complete. Browser remains available."
