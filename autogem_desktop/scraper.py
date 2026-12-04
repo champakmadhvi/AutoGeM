@@ -71,6 +71,19 @@ class GeMScraper:
         await page.goto(self.SEARCH_URL, wait_until="domcontentloaded", timeout=60000)
         await self._wait_for(page, "#location-tab, #boq-tab", label)
 
+    async def _wait_for_city_option(self, page: Page, city: str, label: str):
+        deadline = asyncio.get_running_loop().time() + 150
+        while asyncio.get_running_loop().time() < deadline:
+            self._check_stop()
+            await self._wait_human_if_needed(page, label)
+            found = await page.evaluate(
+                "city => { const s=document.querySelector('#city_name_con'); return !!s && [...s.options].some(o => o.text.trim().toLowerCase()===city.toLowerCase() || o.value.trim().toLowerCase()===city.toLowerCase()); }",
+                city)
+            if found:
+                return
+            await asyncio.sleep(0.5)
+        raise TimeoutError(f"City '{city}' did not appear in the GeM city dropdown.")
+
     async def _set_dates(self, page: Page, from_date: str, to_date: str, selectors: tuple[str, str]):
         for selector, value in zip(selectors, (from_date, to_date)):
             if value:
@@ -177,9 +190,7 @@ class GeMScraper:
             if state_value is None:
                 raise ValueError(f"State '{state}' was not found in GeM's state dropdown.")
             await page.select_option("#state_name_con", value=state_value)
-            await page.wait_for_function(
-                "city => { const s=document.querySelector('#city_name_con'); return s && [...s.options].some(o => o.text.trim().toLowerCase()===city.toLowerCase() || o.value.trim().toLowerCase()===city.toLowerCase()); }",
-                city, timeout=30000)
+            await self._wait_for_city_option(page, city, f"Location {city} city dropdown")
             city_value = await page.evaluate(
                 "city => { const s=document.querySelector('#city_name_con'); const o=[...s.options].find(o => o.text.trim().toLowerCase()===city.toLowerCase() || o.value.trim().toLowerCase()===city.toLowerCase()); return o ? o.value : city; }", city)
             await page.select_option("#city_name_con", value=city_value)
@@ -189,6 +200,8 @@ class GeMScraper:
             total, records = await self._scrape_results(page, f"Location {city}")
             total_expected += total
             all_records.extend(records)
+            self._save("bid_by_location", self._payload(
+                total_expected, all_records, {"state": state, "cities": cities}, "location"))
         payload = self._payload(total_expected, all_records, {"state": state, "cities": cities}, "location")
         self._save("bid_by_location", payload)
         return payload
@@ -218,6 +231,9 @@ class GeMScraper:
             total, records = await self._scrape_results(page, f"Title {option['text']}")
             total_expected += total
             all_records.extend(records)
+            self._save("bid_by_title", self._payload(
+                total_expected, all_records,
+                {"regex": pattern, "matched_options": [o["text"] for o in matches]}, "title"))
         payload = self._payload(total_expected, all_records,
                                 {"regex": pattern, "matched_options": [o["text"] for o in matches]}, "title")
         self._save("bid_by_title", payload)
