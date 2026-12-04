@@ -1,0 +1,1 @@
+"""AutoGeM native desktop application."""
