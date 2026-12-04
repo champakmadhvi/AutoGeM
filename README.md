@@ -22,11 +22,10 @@ py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
 pip install -r requirements.txt
-playwright install chromium
 python main.py
 ```
 
-Qt WebEngine supplies the embedded Chromium engine. The Playwright browser installation command is not used to launch another browser; Playwright connects to Qt WebEngine over CDP.
+Qt WebEngine supplies the embedded Chromium engine. Playwright connects to that existing engine over CDP; it does not need to install or launch a separate Chromium browser.
 
 ## Usage
 
