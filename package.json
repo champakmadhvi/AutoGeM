@@ -1,0 +1,16 @@
+{
+  "name": "autogem",
+  "version": "2.0.0",
+  "description": "GeM tender discovery desktop app with HTML, CSS, JavaScript and Playwright",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "check": "node --check electron/main.js && node --check electron/preload.js && node --check src/gem-scraper.js && node --check renderer/app.js"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0"
+  },
+  "dependencies": {
+    "playwright": "^1.51.0"
+  }
+}

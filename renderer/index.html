@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self';">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AutoGeM — Tender Discovery</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><div class="brand-mark">G</div><div><strong>AutoGeM</strong><small>TENDER DISCOVERY</small></div></div>
+      <div class="side-label">WORKSPACE</div>
+      <div class="nav-item active"><span>▦</span> Search workspace</div>
+      <div class="side-label">SYSTEM</div>
+      <div class="nav-item"><span>◉</span> Browser session <i id="browserDot" class="dot"></i></div>
+      <div class="sidebar-bottom"><div class="secure-icon">✓</div><div><b>Local & private</b><small>Login stays in your browser profile.</small></div></div>
+    </aside>
+
+    <main class="main">
+      <header class="topbar"><div><div class="eyebrow">GOVERNMENT E-MARKETPLACE</div><h1>Bid discovery workspace</h1><p>Run location and BOQ title searches side by side.</p></div><div class="top-actions"><span class="status-pill"><i class="dot"></i> LOCAL SESSION</span><button id="openBrowser" class="btn btn-secondary">↗ Open GeM browser</button></div></header>
+
+      <section class="notice"><div class="notice-icon">i</div><div><b>Sign in securely in the Chromium window</b><p>Login, OTP and CAPTCHA are completed manually. AutoGeM never asks for or stores your password or OTP.</p></div></section>
+
+      <section class="workspace-grid">
+        <div class="panel search-panel">
+          <div class="panel-heading"><div><span class="eyebrow">SEARCH CONFIGURATION</span><h2>Search criteria</h2></div><span class="step-tag">01 / CONFIGURE</span></div>
+          <form id="searchForm">
+            <label for="state">GeM state</label><input id="state" name="state" placeholder="e.g. MAHARASHTRA" required>
+            <label for="cities">Cities <span>comma separated</span></label><input id="cities" name="cities" placeholder="MUMBAI, PUNE" required>
+            <div class="field-divider"></div>
+            <label for="titleRegex">BOQ title matching <span>Regular expression</span></label><input id="titleRegex" name="titleRegex" placeholder="(stationery|printing|housekeeping)" required>
+            <p class="helper">Matches the regex against GeM's BOQ title dropdown options.</p>
+            <div class="two-fields"><div><label for="fromDate">End date from</label><input id="fromDate" name="fromDate" placeholder="YYYY-MM-DD"></div><div><label for="toDate">End date to</label><input id="toDate" name="toDate" placeholder="YYYY-MM-DD"></div></div>
+            <div class="form-actions"><button id="startSearch" class="btn btn-primary" type="submit">▶ &nbsp; Start both searches</button><button id="stopSearch" class="btn btn-danger" type="button" disabled>Stop</button></div>
+          </form>
+        </div>
+
+        <div class="panel status-panel">
+          <div class="panel-heading"><div><span class="eyebrow">LIVE EXECUTION</span><h2>Workflow status</h2></div><span id="runState" class="state-tag idle">IDLE</span></div>
+          <div class="workflow"><div class="workflow-icon location-icon">⌖</div><div class="workflow-copy"><b>Location search</b><small>State and city filters</small></div><span id="locationState" class="state-tag idle">READY</span></div>
+          <div class="workflow"><div class="workflow-icon title-icon">Aa</div><div class="workflow-copy"><b>BOQ title search</b><small>Regex-based dropdown matching</small></div><span id="titleState" class="state-tag idle">READY</span></div>
+          <div class="captcha-box" id="captchaBox"><div class="captcha-heading">Human verification</div><p id="captchaText">If GeM requests verification, complete it in the browser. The affected workflow will pause.</p><div class="captcha-actions"><button id="continueLocation" class="btn btn-secondary" disabled>Continue location</button><button id="continueTitle" class="btn btn-secondary" disabled>Continue title</button></div></div>
+          <div class="result-summary"><div><small>LOCATION BIDS</small><strong id="locationCount">—</strong></div><div><small>TITLE BIDS</small><strong id="titleCount">—</strong></div></div>
+          <button id="openResults" class="btn btn-secondary full-width">Open results folder ↗</button>
+        </div>
+      </section>
+
+      <section class="panel logs-panel">
+        <div class="panel-heading"><div><span class="eyebrow">ACTIVITY STREAM</span><h2>Execution logs</h2></div><div class="log-actions"><span id="logCount">0 events</span><button id="clearLogs" class="text-button">Clear view</button></div></div>
+        <div id="logs" class="logs" aria-live="polite"><div class="empty-logs">Waiting for browser and scraper activity…</div></div>
+      </section>
+      <footer>AutoGeM · Runs locally on your computer · Review all tender details before taking action.</footer>
+    </main>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>
