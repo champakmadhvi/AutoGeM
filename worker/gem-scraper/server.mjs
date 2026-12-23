@@ -32,7 +32,7 @@ function docsFrom(data) {
 }
 function score(t, queries) {
   const hay = [t.category,t.title,t.department,t.ministry].join(" ").toLowerCase();
-  const terms = [...new Set(queries.flatMap(q=>q.toLowerCase().split(/\\s+/)).filter(x=>x.length>2))];
+  const terms = [...new Set(queries.flatMap(q=>q.toLowerCase().split(/\s+/)).filter(x=>x.length>2))];
   return Math.min(99, terms.filter(x=>hay.includes(x)).length*22);
 }
 async function csrfToken(page) {
@@ -42,7 +42,7 @@ async function csrfToken(page) {
     const meta=document.querySelector('meta[name="csrf_bd_gem_nk"]');
     if(meta?.content) return meta.content;
     const html=document.documentElement.innerHTML;
-    for(const re of [/csrf_bd_gem_nk\\s*["']?\\s*[:=]\\s*["']([^"'\\s]+)/i,/name=["']csrf_bd_gem_nk["'][^>]*value=["']([^"']+)/i,/value=["']([^"']+)["'][^>]*name=["']csrf_bd_gem_nk["']/i]) {
+    for(const re of [/csrf_bd_gem_nk\s*["']?\s*[:=]\s*["']([^"'\s]+)/i,/name=["']csrf_bd_gem_nk["'][^>]*value=["']([^"']+)/i,/value=["']([^"']+)["'][^>]*name=["']csrf_bd_gem_nk["']/i]) {
       const m=html.match(re); if(m?.[1]) return m[1];
     }
     return "";
@@ -87,7 +87,7 @@ async function runSearch(input) {
     if(!csrf) throw new Error("GeM opened, but its public search token was not found. The portal markup may have changed.");
     const byBid=new Map(); const stopAt=Date.now()+210000; let truncated=false;
     for(const query of input.queries){
-      for(let n=1;n<=20;n++){
+      for(let n=input.page??1;n<=20;n++){
         if(Date.now()>stopAt){truncated=true;break;}
         const docs=await searchPage(page,query,input,csrf,n);
         for(const doc of docs){const t=normalise(doc);if(!t)continue;const old=byBid.get(t.bidNumber);
