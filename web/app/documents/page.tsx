@@ -51,6 +51,6 @@ export default function DocumentsPage() {
     <section className="docs-list"><div className="docs-list-head"><div><span className="eyebrow">YOUR FILES</span><h2>Stored documents ({documents.length})</h2></div><button className="secondary-button" onClick={() => load().catch(e => setError(e.message))}>Refresh</button></div>
       {documents.length === 0 ? <p className="docs-empty">No documents uploaded yet. Add your first business document above.</p> : documents.map(doc => <article className="docs-item" key={doc.id}><FileText size={20}/><div><b>{doc.filename}</b><small>{doc.category} · {size(doc.size)} · {new Date(doc.uploadedAt).toLocaleDateString("en-IN")}</small></div><a href={"/api/documents/" + doc.id} aria-label={"Download " + doc.filename}><Download size={17}/></a><button onClick={() => remove(doc.id)} aria-label={"Delete " + doc.filename}><Trash2 size={17}/></button></article>)}
     </section>
-    <p className="docs-security">Files are stored in MongoDB GridFS and every list, download and delete operation is scoped to your authenticated account. GeM portal passwords, OTPs and CAPTCHA responses must never be uploaded here.</p>
+    <p className="docs-security">Files are stored in a private Supabase Storage bucket. Every metadata and object operation is scoped to your authenticated account by Row Level Security. GeM portal passwords, OTPs and CAPTCHA responses must never be uploaded here.</p>
   </main>;
 }
