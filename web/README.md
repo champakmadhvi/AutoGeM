@@ -52,7 +52,7 @@ The dashboard business profile persists through the authenticated `/api/business
 
 ## Tender discovery
 
-The `/tenders` workspace searches public ongoing bid listings on GeM BidPlus using selected supply categories and extra keywords. It requests the public listing page to establish a session, then queries the portal's public search endpoint. No GeM login, password, OTP or CAPTCHA is used.
+The `/tenders` workspace loads the signed-in seller's saved `business_profiles.supply_categories` and uses those categories as the base queries for public ongoing bid listings on GeM BidPlus. Sellers can add temporary keywords and filter by bid type and deadline. The search API requires an authenticated Supabase session and reads only the caller's profile under RLS. It requests the public listing page to establish a session, then queries the portal's public search endpoint. No GeM login, password, OTP or CAPTCHA is used.
 
 The endpoint is a public-facing portal implementation detail, not a stable published API contract. GeM may change its session token, response schema or request behavior. Verify results directly at https://bidplus.gem.gov.in/all-bids. AutoGeM normalizes public listing fields and ranks keyword overlap only; it does not determine legal eligibility or bid suitability.
 
