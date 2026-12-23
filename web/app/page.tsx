@@ -66,7 +66,7 @@ export default function Home() {
       <div className="brand"><div className="brandmark">G</div><div><b>AutoGeM</b><small>SELLER INTELLIGENCE</small></div></div>
       <div className="workspace-switch"><div className="workspace-avatar">B</div><div><b>Business workspace</b><small>India · Seller account</small></div><ChevronRight size={15}/></div>
       <div className="nav-label">WORKSPACE</div>
-      {nav.map(item => <button key={item.label} onClick={() => setSection(item.label)} className={"nav-button " + (section === item.label ? "selected" : "")}><item.icon size={17}/>{item.label}</button>)}
+      {nav.map(item => item.label === "Tender discovery" ? <a key={item.label} href="/tenders" className="nav-button"><item.icon size={17}/>{item.label}</a> : <button key={item.label} onClick={() => setSection(item.label)} className={"nav-button " + (section === item.label ? "selected" : "")}><item.icon size={17}/>{item.label}</button>)}
       <a className="journey-link" href="/business/categories"><span>↗</span> Configure supply categories</a>
       <div className="nav-label space-top">GE M SELLER JOURNEY</div>
       <div className="journey-link"><span>01</span> Registration & account</div>
