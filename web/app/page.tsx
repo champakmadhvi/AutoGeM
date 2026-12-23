@@ -57,8 +57,24 @@ export default function Home() {
 
   async function uploadSelection() {
     if (!files.length) return;
-    setEvents(current => [{ id: crypto.randomUUID(), title: "Documents selected", detail: files.map(file => file.name).join(", ") + ". Private storage upload endpoint must be configured before persistence.", time: "Now", state: "warning" }, ...current]);
-    setSection("Documents");
+    setBusy(true);
+    try {
+      for (const file of files) {
+        const form = new FormData();
+        form.append("file", file);
+        form.append("category", "Business evidence");
+        const response = await fetch("/api/documents", { method: "POST", body: form });
+        const payload = await response.json();
+        if (!response.ok) throw new Error(payload.error || "Document upload failed.");
+      }
+      setEvents(current => [{ id: crypto.randomUUID(), title: "Documents uploaded securely", detail: files.map(file => file.name).join(", ") + ". Stored in your private MongoDB GridFS vault.", time: "Now", state: "done" }, ...current]);
+      setFiles([]);
+      setSection("Documents");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Upload failed.";
+      setEvents(current => [{ id: crypto.randomUUID(), title: "Document upload needs attention", detail: message, time: "Now", state: "warning" }, ...current]);
+      if (message.toLowerCase().includes("sign in")) window.location.href = "/login";
+    } finally { setBusy(false); }
   }
 
   return <main className="shell">
@@ -66,7 +82,7 @@ export default function Home() {
       <div className="brand"><div className="brandmark">G</div><div><b>AutoGeM</b><small>SELLER INTELLIGENCE</small></div></div>
       <div className="workspace-switch"><div className="workspace-avatar">B</div><div><b>Business workspace</b><small>India · Seller account</small></div><ChevronRight size={15}/></div>
       <div className="nav-label">WORKSPACE</div>
-      {nav.map(item => item.label === "Tender discovery" ? <a key={item.label} href="/tenders" className="nav-button"><item.icon size={17}/>{item.label}</a> : <button key={item.label} onClick={() => setSection(item.label)} className={"nav-button " + (section === item.label ? "selected" : "")}><item.icon size={17}/>{item.label}</button>)}
+      {nav.map(item => item.label === "Tender discovery" || item.label === "Documents" ? <a key={item.label} href={item.label === "Documents" ? "/documents" : "/tenders"} className="nav-button"><item.icon size={17}/>{item.label}</a> : <button key={item.label} onClick={() => setSection(item.label)} className={"nav-button " + (section === item.label ? "selected" : "")}><item.icon size={17}/>{item.label}</button>)}
       <a className="journey-link" href="/business/categories"><span>↗</span> Configure supply categories</a>
       <div className="nav-label space-top">GE M SELLER JOURNEY</div>
       <div className="journey-link"><span>01</span> Registration & account</div>
@@ -79,7 +95,7 @@ export default function Home() {
     </aside>
 
     <section className="main-area">
-      <header className="topbar"><div><div className="breadcrumb">Workspace <ChevronRight size={13}/> {section}</div><h1>{section === "Overview" ? "Good afternoon. Let’s grow your GeM business." : section}</h1><p>One place to manage your GeM seller journey with AI assistance.</p></div><div className="top-actions"><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button><div className="avatar">B</div></div></header>
+      <header className="topbar"><div><div className="breadcrumb">Workspace <ChevronRight size={13}/> {section}</div><h1>{section === "Overview" ? "Good afternoon. Let’s grow your GeM business." : section}</h1><p>One place to manage your GeM seller journey with AI assistance.</p></div><div className="top-actions"><a className="account-link" href="/login">Sign in / Account</a><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button><div className="avatar">B</div></div></header>
 
       <div className="secure-banner"><div className="secure-icon"><ShieldCheck size={19}/></div><div><b>Your GeM account stays under your control</b><p>Sign in directly on the official portal. AutoGeM never asks for your GeM password, OTP or CAPTCHA.</p></div><a href="https://gem.gov.in/" target="_blank" rel="noreferrer">Open GeM <ArrowUpRight size={14}/></a></div>
 
@@ -117,8 +133,8 @@ export default function Home() {
 
           <section className="card document-card">
             <div className="card-heading"><div><span className="eyebrow">BUSINESS DOCUMENTS</span><h2>Document vault</h2><p>Prepare a private evidence library for your business.</p></div><FolderOpen size={21}/></div>
-            <label className="dropzone"><UploadCloud size={22}/><b>Choose business documents</b><span>PDF, DOCX, XLSX or images · Upload storage setup required</span><input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg" onChange={e => setFiles(Array.from(e.target.files || []))}/></label>
-            {files.length > 0 && <div className="file-row"><FileText size={16}/><span>{files.length} file(s) selected</span><button onClick={uploadSelection}>Add to workspace</button></div>}
+            <label className="dropzone"><UploadCloud size={22}/><b>Choose business documents</b><span>PDF, DOCX, XLSX, CSV or images · Max 15 MB per file</span><input type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.png,.jpg,.jpeg" onChange={e => setFiles(Array.from(e.target.files || []))}/></label>
+            {files.length > 0 && <div className="file-row"><FileText size={16}/><span>{files.length} file(s) selected</span><button onClick={uploadSelection} disabled={busy}>{busy ? "Uploading…" : "Upload securely"}</button></div>}
             <div className="document-types"><span>PAN / GST</span><span>Udyam</span><span>Certificates</span><span>Past orders</span><span>Turnover</span></div>
           </section>
 
