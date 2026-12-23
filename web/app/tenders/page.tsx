@@ -36,7 +36,15 @@ function formatDate(value: string) {
 }
 
 function categoryLabels(value: string) {
-  return value.split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean);
+  const labels: Record<string, string> = {
+    stationery: "Stationery supplies",
+    office: "Office supplies",
+    packaging: "Packaging material",
+    computer: "Computer materials",
+    housekeeping: "Housekeeping supplies"
+  };
+  return value.split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean)
+    .map(item => labels[item.toLowerCase()] ?? item);
 }
 
 export default function TenderDiscoveryPage() {
