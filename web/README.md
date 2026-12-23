@@ -52,9 +52,23 @@ The dashboard business profile persists through the authenticated `/api/business
 
 ## Tender discovery
 
-The `/tenders` workspace loads the signed-in seller's saved `business_profiles.supply_categories` and combines those categories with optional product/service keywords. On search, the authenticated Node.js route launches a **headless Chromium** session using `@sparticuz/chromium` and `playwright-core` (serverless-compatible browser binaries). Chromium opens the public GeM BidPlus listing, reads the live page token, and makes same-origin searches using the browser-managed session cookies. Results are normalized, deduplicated by bid number, and ranked by keyword overlap.
+The /tenders workspace loads the signed-in seller's saved business_profiles.supply_categories and combines those categories with optional product/service keywords. The authenticated Next.js API sends the search request to a separately hosted Playwright worker. This avoids relying on Vercel's outbound network path to reach GeM, which may refuse datacenter connections.
 
-The browser runs on the Vercel server, not visibly on the seller's computer. The route is configured for up to 300 seconds; actual execution is still subject to the deployed Vercel plan's function duration, memory, and bundle limits. The search is capped at 20 result pages per query and can return a partial-result flag if the execution budget is reached. If GeM presents CAPTCHA/security verification, the route stops and asks the user to retry later; it does not solve or bypass verification.
+### Deploy the external worker
+
+The worker source and Dockerfile are in worker/gem-scraper/. Deploy that directory as a Docker service on a host with outbound access to https://bidplus.gem.gov.in (for example, Railway, Render, or Fly.io). Build using its Dockerfile and expose port 8080.
+
+Configure these server-only environment variables on the worker:
+- GEM_SCRAPER_WORKER_TOKEN: a long, random bearer token. Generate a different secret for this service; do not commit it or paste it into chat.
+- PORT: optional; defaults to 8080.
+
+Configure these server-only environment variables in the Vercel project:
+- GEM_SCRAPER_WORKER_URL: the worker's HTTPS base URL, without a trailing slash.
+- GEM_SCRAPER_WORKER_TOKEN: exactly the same bearer token configured on the worker.
+
+Do not use a NEXT_PUBLIC_ prefix for either variable. The worker exposes GET /health and an authenticated POST /search. The Next.js route checks worker health before starting a search and retries transient connection/server failures once with a short backoff. If the worker is missing or unavailable, AutoGeM returns a specific error instead of presenting an empty bid list.
+
+The worker uses the official Playwright container image and browser, reads GeM's public page token, and makes same-origin searches with browser-managed cookies. It has bounded search pages and execution time. If GeM presents CAPTCHA/security verification, it stops; it does not solve or bypass verification. The service must be reachable over HTTPS and should be deployed in a region/network where GeM is accessible.
 
 This uses GeM's public portal behavior, not a stable published API contract. GeM may change its token, markup, or response schema. Verify results directly at https://bidplus.gem.gov.in/all-bids. AutoGeM ranks keyword overlap only; it does not determine legal eligibility or bid suitability.
 
