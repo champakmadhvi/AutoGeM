@@ -155,9 +155,9 @@ export default function TenderDiscoveryPage() {
           <label className="tender-field"><span>Deadline to</span><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)}/></label>
         </div>
         <button className="tender-search-button" disabled={loading || profileLoading || !categories.length || Boolean(profileError)} onClick={searchTenders}>
-          <Search size={17}/>{loading ? "Searching GeM public bids…" : "Find bids for my business"}
+          <Search size={17}/>{loading ? "Launching Chromium · searching GeM…" : "Find bids for my business"}
         </button>
-        <p className="tender-note"><ShieldAlert size={14}/> AutoGeM uses your saved business profile and public listings only. It never signs in, submits bids or bypasses CAPTCHA.</p>
+        <p className="tender-note"><ShieldAlert size={14}/> AutoGeM launches a headless Chromium session on the server, reads public GeM listings and closes the browser when the search finishes. It never signs in, submits bids or bypasses CAPTCHA.</p>{loading && <div className="tender-empty" role="status"><RefreshCw size={18} className="animate-spin"/> Starting Chromium, opening GeM BidPlus and collecting matching bid pages. This can take a little while.</div>}
       </section>
 
       {error && <div className="tender-error" role="alert">{error}</div>}
