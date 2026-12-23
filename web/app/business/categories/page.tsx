@@ -1,15 +1,33 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SUPPLY_CATEGORIES } from "@/lib/business/profile";
 import { ArrowRight, BadgeCheck, Box, ClipboardList, PackageCheck } from "lucide-react";
 
 export default function CategoriesPage() {
-  const [selected, setSelected] = useState<string[]>(SUPPLY_CATEGORIES.map(item => item.id));
+  const [selected, setSelected] = useState<string[]>([]);
+  const [loadingProfile, setLoadingProfile] = useState(true);
   const [brands, setBrands] = useState("");
   const [inventory, setInventory] = useState("hybrid");
   const [oem, setOem] = useState("unknown");
   const [result, setResult] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/business-profile", { cache: "no-store" })
+      .then(async response => {
+        const data = await response.json();
+        if (response.status === 401) { window.location.href = "/login"; return; }
+        if (!response.ok) throw new Error(data.error || "Could not load saved categories.");
+        if (active) {
+          const saved = String(data.profile?.supply_categories || "").split(/[,;\\n|]+/).map((item: string) => item.trim()).filter(Boolean);
+          setSelected(saved.filter((item: string) => SUPPLY_CATEGORIES.some(category => category.id === item)));
+        }
+      })
+      .catch(error => { if (active) setResult(error instanceof Error ? error.message : "Could not load saved categories."); })
+      .finally(() => { if (active) setLoadingProfile(false); });
+    return () => { active = false; };
+  }, []);
 
   function toggle(id: string) {
     setSelected(current => current.includes(id) ? current.filter(item => item !== id) : [...current, id]);
@@ -46,7 +64,8 @@ export default function CategoriesPage() {
     <a href="/" style={{ color: "#2868d9", textDecoration: "none" }}>← AutoGeM workspace</a>
     <p style={{ color: "#8290a2", fontSize: 11, letterSpacing: 1.2, marginTop: 28 }}>BUSINESS CONFIGURATION · TRADER / RESELLER</p>
     <h1 style={{ fontSize: 30, marginBottom: 8 }}>Configure your supply categories</h1>
-    <p style={{ color: "#718096", lineHeight: 1.6 }}>Choose the product families you actually supply. AutoGeM uses this to prepare category-specific document checklists, catalogue attributes and tender searches. This does not certify your GeM eligibility.</p>
+    <p style={{ color: "#718096", lineHeight: 1.6 }}>Choose the product families you actually supply. AutoGeM uses these saved categories to build your business-based tender searches. This does not certify your GeM eligibility.</p>
+    {loadingProfile && <p role="status" style={{ color: "#718096", fontSize: 12 }}>Loading your saved supply categories…</p>}
     <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(245px,1fr))", gap: 12, marginTop: 25 }}>
       {SUPPLY_CATEGORIES.map(category => <button key={category.id} onClick={() => toggle(category.id)} style={{ textAlign: "left", border: selected.includes(category.id) ? "2px solid #4c83d4" : "1px solid #e3e9f0", borderRadius: 12, padding: 16, background: selected.includes(category.id) ? "#f3f7ff" : "#fff", cursor: "pointer" }}>
         <div style={{ display: "flex", justifyContent: "space-between" }}><PackageCheck color="#527db9"/><span>{selected.includes(category.id) ? "✓" : "+"}</span></div>
@@ -68,7 +87,7 @@ export default function CategoriesPage() {
         <option value="unknown">Not confirmed</option><option value="yes">Yes, documented</option><option value="no">No</option>
       </select>
       <p style={{ color: "#8492a3", fontSize: 11 }}>Only select documented authorisations. Some categories and tenders impose specific OEM conditions; reseller status alone does not satisfy them.</p>
-      <button disabled={selected.length === 0} onClick={save} style={{ marginTop: 12, padding: "11px 16px", background: "#2868d9", color: "white", border: 0, borderRadius: 7, cursor: "pointer" }}>Save supply categories <ArrowRight size={14} style={{ verticalAlign: "middle" }}/></button>
+      <button disabled={selected.length === 0 || loadingProfile} onClick={save} style={{ marginTop: 12, padding: "11px 16px", background: "#2868d9", color: "white", border: 0, borderRadius: 7, cursor: "pointer" }}>Save supply categories <ArrowRight size={14} style={{ verticalAlign: "middle" }}/></button>
       {result && <p role="status" style={{ color: "#a05c20", fontSize: 12 }}>{result}</p>}
     </section>
   </main>;
