@@ -1,33 +1,19 @@
-import { NextRequest, NextResponse } from "next/server";
-import { GridFSBucket, ObjectId } from "mongodb";
-import { getDb } from "@/lib/mongodb";
-import { requireUser } from "@/lib/auth";
-
+import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
 export const runtime = "nodejs";
-
-export async function GET(request: NextRequest, context: { params: Promise<{ id: string }> }) {
-  try {
-    const user = await requireUser();
-    const { id } = await context.params;
-    if (!ObjectId.isValid(id)) return NextResponse.json({ error: "Invalid document id." }, { status: 400 });
-    const db = await getDb();
-    const fileId = new ObjectId(id);
-    const doc = await db.collection("documents").findOne({ _id: fileId, ownerId: new ObjectId(user.id) });
-    if (!doc) return NextResponse.json({ error: "Document not found." }, { status: 404 });
-    const chunks: Buffer[] = [];
-    await new Promise<void>((resolve, reject) => {
-      new GridFSBucket(db, { bucketName: "privateDocuments" }).openDownloadStream(fileId)
-        .on("data", chunk => chunks.push(Buffer.from(chunk)))
-        .on("end", resolve).on("error", reject);
-    });
-    const filename = String(doc.filename || "document").replace(/["\\r\\n]/g, "_");
-    return new NextResponse(Buffer.concat(chunks), { headers: {
-      "Content-Type": String(doc.contentType || "application/octet-stream"),
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"
-    }});
-  } catch (error) {
-    const unauth = error instanceof Error && error.message === "UNAUTHENTICATED";
-    return NextResponse.json({ error: unauth ? "Please sign in." : "Download failed." }, { status: unauth ? 401 : 500 });
-  }
+export async function GET(_request: Request, context: { params: Promise<{ id: string }> }) {
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
+  const { id } = await context.params;
+  const { data: doc, error } = await supabase.from("business_documents").select("storage_path,original_name,content_type")
+    .eq("id", id).eq("user_id", user.id).maybeSingle();
+  if (error || !doc) return NextResponse.json({ error: "Document not found." }, { status: 404 });
+  const { data, error: downloadError } = await supabase.storage.from("business-documents").download(doc.storage_path);
+  if (downloadError || !data) return NextResponse.json({ error: "Download failed." }, { status: 500 });
+  const safeName = doc.original_name.replace(/["\\r\\n]/g, "_");
+  return new NextResponse(data, { headers: {
+    "Content-Type": doc.content_type, "Content-Disposition": `attachment; filename="${safeName}"`,
+    "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff"
+  }});
 }
