@@ -12,8 +12,8 @@ const ALL_BIDS_URL = `${BASE_URL}/all-bids`;
 
 const RequestSchema = z.object({
   keywords: z.array(z.string().trim().min(2).max(80)).max(5).default([]),
-  dateFrom: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
-  dateTo: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/).optional(),
+  dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   bidType: z.enum(["all", "product", "service", "custom", "boq"]).default("all"),
   page: z.number().int().min(1).max(20).default(1)
 });
@@ -49,7 +49,7 @@ function first(value: unknown): string {
 }
 
 function profileQueries(value: string): string[] {
-  const parts = value.split(/[,;\\n|]+/).map(item => item.trim()).filter(Boolean);
+  const parts = value.split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean);
   return [...new Set(parts.map(part => CATEGORY_QUERIES[part.toLowerCase()] ?? part))];
 }
 
@@ -79,7 +79,7 @@ function normalise(doc: GemDoc): Tender | null {
 
 function scoreTender(tender: Tender, queries: string[]): number {
   const haystack = [tender.category, tender.title, tender.department, tender.ministry].join(" ").toLowerCase();
-  const terms = [...new Set(queries.flatMap(query => query.toLowerCase().split(/\\s+/)).filter(term => term.length > 2))];
+  const terms = [...new Set(queries.flatMap(query => query.toLowerCase().split(/\s+/)).filter(term => term.length > 2))];
   const hits = terms.filter(term => haystack.includes(term));
   return Math.min(99, hits.length * 22);
 }
@@ -104,7 +104,7 @@ async function readCsrfToken(page: import("playwright-core").Page): Promise<stri
     if (meta?.content) return meta.content;
     const html = document.documentElement.innerHTML;
     const patterns = [
-      /csrf_bd_gem_nk\\s*["']?\\s*[:=]\\s*["']([^"'\\s]+)/i,
+      /csrf_bd_gem_nk\s*["']?\s*[:=]\s*["']([^"'\s]+)/i,
       /name=["']csrf_bd_gem_nk["'][^>]*value=["']([^"']+)/i,
       /value=["']([^"']+)["'][^>]*name=["']csrf_bd_gem_nk["']/i
     ];
