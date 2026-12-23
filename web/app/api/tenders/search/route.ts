@@ -174,7 +174,7 @@ export async function POST(request: NextRequest) {
     const queries = [...new Set([...businessQueries, ...input.keywords])].slice(0, 8);
     const session = await createSession();
     const byBid = new Map<string, Tender>();
-    let cookie = session.cookie;
+    const cookie = session.cookie;
 
     // Run small batches concurrently to keep multi-category searches within the route time limit.
     for (let index = 0; index < queries.length; index += 4) {
