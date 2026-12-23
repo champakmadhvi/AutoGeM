@@ -47,26 +47,30 @@ create table if not exists public.business_documents (
   created_at timestamptz not null default now()
 );
 
-
 create index if not exists tender_shortlists_user_end_date_idx
   on public.tender_shortlists (user_id, bid_end_date);
 create index if not exists business_documents_user_created_idx
   on public.business_documents (user_id, created_at desc);
 
 -- Seed a profile row for every new Supabase Auth user.
+-- A fixed empty search_path plus schema-qualified references prevents object shadowing.
 create or replace function public.handle_new_autogem_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
-as $
+set search_path = ''
+as $$
 begin
   insert into public.business_profiles (user_id, legal_name)
   values (new.id, coalesce(new.raw_user_meta_data ->> 'business_name', ''))
   on conflict (user_id) do nothing;
   return new;
 end;
-$;
+$$;
+
+-- This function is trigger-only; it must not be callable through the Data API.
+revoke all on function public.handle_new_autogem_user()
+  from public, anon, authenticated, service_role, supabase_auth_admin;
 
 drop trigger if exists on_auth_user_created_autogem on auth.users;
 create trigger on_auth_user_created_autogem
@@ -80,19 +84,27 @@ alter table public.business_documents enable row level security;
 
 drop policy if exists "Users manage own business profile" on public.business_profiles;
 create policy "Users manage own business profile" on public.business_profiles
-  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own supply categories" on public.supply_categories;
 create policy "Users manage own supply categories" on public.supply_categories
-  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own tender shortlists" on public.tender_shortlists;
 create policy "Users manage own tender shortlists" on public.tender_shortlists
-  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users manage own document metadata" on public.business_documents;
 create policy "Users manage own document metadata" on public.business_documents
-  for all to authenticated using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  for all to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
@@ -120,16 +132,22 @@ on conflict (id) do update set
 drop policy if exists "Users access own business documents" on storage.objects;
 create policy "Users access own business documents" on storage.objects
   for all to authenticated
-  using (bucket_id = 'business-documents' and (storage.foldername(name))[1] = auth.uid()::text)
-  with check (bucket_id = 'business-documents' and (storage.foldername(name))[1] = auth.uid()::text);
+  using (bucket_id = 'business-documents' and (storage.foldername(name))[1] = (select auth.uid())::text)
+  with check (bucket_id = 'business-documents' and (storage.foldername(name))[1] = (select auth.uid())::text);
 
 create or replace function public.set_updated_at()
-returns trigger language plpgsql as $$
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
 begin
   new.updated_at = now();
   return new;
 end;
 $$;
+
+-- Timestamp updates are also trigger-only, not public RPC functions.
+revoke all on function public.set_updated_at() from public, anon, authenticated;
 
 drop trigger if exists business_profiles_set_updated_at on public.business_profiles;
 create trigger business_profiles_set_updated_at
