@@ -47,6 +47,32 @@ create table if not exists public.business_documents (
   created_at timestamptz not null default now()
 );
 
+
+create index if not exists tender_shortlists_user_end_date_idx
+  on public.tender_shortlists (user_id, bid_end_date);
+create index if not exists business_documents_user_created_idx
+  on public.business_documents (user_id, created_at desc);
+
+-- Seed a profile row for every new Supabase Auth user.
+create or replace function public.handle_new_autogem_user()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $
+begin
+  insert into public.business_profiles (user_id, legal_name)
+  values (new.id, coalesce(new.raw_user_meta_data ->> 'business_name', ''))
+  on conflict (user_id) do nothing;
+  return new;
+end;
+$;
+
+drop trigger if exists on_auth_user_created_autogem on auth.users;
+create trigger on_auth_user_created_autogem
+after insert on auth.users
+for each row execute function public.handle_new_autogem_user();
+
 alter table public.business_profiles enable row level security;
 alter table public.supply_categories enable row level security;
 alter table public.tender_shortlists enable row level security;
