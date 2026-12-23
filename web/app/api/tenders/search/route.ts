@@ -19,11 +19,11 @@ const RequestSchema = z.object({
 });
 
 const CATEGORY_QUERIES: Record<string, string> = {
-  stationery: "stationery supplies paper notebooks pens files toner cartridges",
-  office: "office supplies furniture equipment printer consumables",
-  packaging: "packaging material cartons corrugated boxes tape bubble wrap",
-  computer: "computer equipment laptops desktops peripherals accessories",
-  housekeeping: "housekeeping cleaning supplies mops tissue garbage bags"
+  stationery: "stationery",
+  office: "office supplies",
+  packaging: "packaging material",
+  computer: "computer accessories",
+  housekeeping: "housekeeping supplies"
 };
 
 type GemDoc = Record<string, unknown>;
@@ -102,7 +102,7 @@ async function createSession(): Promise<{ csrf: string; cookie: string }> {
   const response = await fetch(ALL_BIDS_URL, {
     headers: { "User-Agent": USER_AGENT, Accept: "text/html" },
     cache: "no-store",
-    signal: AbortSignal.timeout(20000)
+    signal: AbortSignal.timeout(15000)
   });
   if (!response.ok) throw new Error(`GeM portal session request failed (${response.status}).`);
   const html = await response.text();
@@ -176,17 +176,23 @@ export async function POST(request: NextRequest) {
     const byBid = new Map<string, Tender>();
     let cookie = session.cookie;
 
-    for (const query of queries) {
-      const result = await searchPortal(query, input, { csrf: session.csrf, cookie });
-      cookie = result.cookie;
-      for (const doc of result.docs) {
-        const tender = normalise(doc);
-        if (!tender) continue;
-        const existing = byBid.get(tender.bidNumber);
-        if (existing) existing.matchedQueries = [...new Set([...existing.matchedQueries, query])];
-        else {
-          tender.matchedQueries = [query];
-          byBid.set(tender.bidNumber, tender);
+    // Run small batches concurrently to keep multi-category searches within the route time limit.
+    for (let index = 0; index < queries.length; index += 4) {
+      const batch = queries.slice(index, index + 4);
+      const results = await Promise.all(batch.map(query =>
+        searchPortal(query, input, { csrf: session.csrf, cookie })
+      ));
+      for (let offset = 0; offset < results.length; offset += 1) {
+        const query = batch[offset];
+        for (const doc of results[offset].docs) {
+          const tender = normalise(doc);
+          if (!tender) continue;
+          const existing = byBid.get(tender.bidNumber);
+          if (existing) existing.matchedQueries = [...new Set([...existing.matchedQueries, query])];
+          else {
+            tender.matchedQueries = [query];
+            byBid.set(tender.bidNumber, tender);
+          }
         }
       }
     }
