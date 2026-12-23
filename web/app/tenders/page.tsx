@@ -58,6 +58,7 @@ export default function TenderDiscoveryPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [searched, setSearched] = useState(false);
+  const [truncated, setTruncated] = useState(false);
   const [tenders, setTenders] = useState<Tender[]>([]);
   const [sourceUrl, setSourceUrl] = useState("https://bidplus.gem.gov.in/all-bids");
   const [queryLabels, setQueryLabels] = useState<string[]>([]);
@@ -106,6 +107,7 @@ export default function TenderDiscoveryPage() {
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not search GeM bids.");
       setTenders(data.tenders ?? []);
+      setTruncated(Boolean(data.truncated));
       setSourceUrl(data.sourceUrl);
       setQueryLabels(data.searchedQueries ?? []);
       setDisclaimer(data.disclaimer ?? "");
@@ -168,7 +170,7 @@ export default function TenderDiscoveryPage() {
             <div><span className="eyebrow">02 · DISCOVERY RESULTS</span><h2>{tenders.length} matching bid{tenders.length === 1 ? "" : "s"} found</h2><p>Search based on {businessSummary?.name || "your saved business profile"}.</p></div>
             <a href={sourceUrl} target="_blank" rel="noreferrer" className="portal-link">Open GeM BidPlus <ExternalLink size={14}/></a>
           </div>
-          <div className="query-chips">{queryLabels.map(query => <span key={query}>{query}</span>)}</div>
+          <div className="query-chips">{queryLabels.map(query => <span key={query}>{query}</span>)}</div>{truncated && <div className="tender-error" role="status">GeM search reached its execution limit. These are partial results; run the search again to continue checking the latest listings.</div>}
           {tenders.length === 0 ? (
             <div className="tender-empty"><Filter size={25}/><b>No public bids matched your business profile.</b><p>Try adding more specific product or service keywords, or broaden the deadline filters. The GeM public listing may also be temporarily unavailable or changed.</p></div>
           ) : (
