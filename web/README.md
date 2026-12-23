@@ -29,3 +29,12 @@ Authentication, PostgreSQL persistence, private object storage, upload scanning/
 
 ## Deployment
 Import the repository into Vercel and set Root Directory to `web`. Add the server environment keys in Vercel Project Settings > Environment Variables. Link-based deployment will follow commits on the connected branch. Use a separate worker for long-lived browser sessions and durable workflows for long-running parsing; do not run the persistent Playwright browser in a serverless function.
+
+
+## Tender discovery (MVP)
+
+The `/tenders` workspace searches public ongoing bid listings on GeM BidPlus using the selected supply categories and extra keywords. It requests the public listing page to establish a session, then queries the portal's public search endpoint. No GeM login, password, OTP or CAPTCHA is used.
+
+The endpoint is a public-facing portal implementation detail, not a stable published API contract. GeM may change its session token, response schema or request behavior. If search stops working, verify results directly at https://bidplus.gem.gov.in/all-bids. AutoGeM normalizes public listing fields and ranks keyword overlap only; it does not determine legal eligibility or bid suitability.
+
+Before participating, open the official bid document and verify all requirements, dates, corrigenda, buyer terms, delivery locations and eligibility conditions. AutoGeM does not submit bids.
