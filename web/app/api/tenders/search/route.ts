@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -9,9 +10,7 @@ const ALL_BIDS_URL = `${BASE_URL}/all-bids`;
 const SEARCH_URL = `${BASE_URL}/all-bids-data`;
 const USER_AGENT = "Mozilla/5.0 (compatible; AutoGeM/0.1; public tender discovery)";
 
-const CategorySchema = z.enum(["stationery", "office", "packaging", "computer", "housekeeping"]);
 const RequestSchema = z.object({
-  categories: z.array(CategorySchema).min(1).max(5),
   keywords: z.array(z.string().trim().min(2).max(80)).max(5).default([]),
   dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -19,12 +18,12 @@ const RequestSchema = z.object({
   page: z.number().int().min(1).max(20).default(1)
 });
 
-const CATEGORY_QUERIES: Record<z.infer<typeof CategorySchema>, string> = {
-  stationery: "stationery",
-  office: "office supplies",
-  packaging: "packaging material",
-  computer: "computer accessories",
-  housekeeping: "housekeeping supplies"
+const CATEGORY_QUERIES: Record<string, string> = {
+  stationery: "stationery supplies paper notebooks pens files toner cartridges",
+  office: "office supplies furniture equipment printer consumables",
+  packaging: "packaging material cartons corrugated boxes tape bubble wrap",
+  computer: "computer equipment laptops desktops peripherals accessories",
+  housekeeping: "housekeeping cleaning supplies mops tissue garbage bags"
 };
 
 type GemDoc = Record<string, unknown>;
@@ -49,6 +48,11 @@ function first(value: unknown): string {
   return value == null ? "" : String(value);
 }
 
+function profileQueries(value: string): string[] {
+  const parts = value.split(/[,;\n|]+/).map(item => item.trim()).filter(Boolean);
+  return [...new Set(parts.map(part => CATEGORY_QUERIES[part.toLowerCase()] ?? part))];
+}
+
 function normalise(doc: GemDoc): Tender | null {
   const bidNumber = first(doc.b_bid_number);
   const bidId = first(doc.b_id);
@@ -56,8 +60,6 @@ function normalise(doc: GemDoc): Tender | null {
   const buyerStatus = Number(first(doc.b_buyer_status));
   const bidType = Number(first(doc.b_bid_type));
   const isService = Number(first(doc.b_type)) === 1;
-  const startDate = first(doc.final_start_date_sort);
-  const deadline = first(doc.final_end_date_sort);
   return {
     bidNumber,
     bidId,
@@ -66,8 +68,8 @@ function normalise(doc: GemDoc): Tender | null {
     department: first(doc.ba_official_details_deptName).trim(),
     ministry: first(doc.ba_official_details_minName).trim(),
     type: bidType === 2 ? "Reverse auction" : bidType === 5 ? "Direct reverse auction" : isService ? "Service bid" : "Product bid",
-    startDate,
-    deadline,
+    startDate: first(doc.final_start_date_sort),
+    deadline: first(doc.final_end_date_sort),
     status: ({ 0: "Not evaluated", 1: "Technical evaluated", 2: "Financial evaluated", 3: "Awarded" } as Record<number, string>)[buyerStatus] ?? "Status unavailable",
     highValue: Boolean(doc.is_high_value && (Array.isArray(doc.is_high_value) ? doc.is_high_value[0] : doc.is_high_value)),
     url: `${BASE_URL}/showbidDocument/${encodeURIComponent(bidId)}`,
@@ -78,8 +80,7 @@ function normalise(doc: GemDoc): Tender | null {
 function scoreTender(tender: Tender, queries: string[]): number {
   const haystack = [tender.category, tender.title, tender.department, tender.ministry].join(" ").toLowerCase();
   const hits = queries.filter(query => query.toLowerCase().split(/\s+/).some(term => term.length > 2 && haystack.includes(term)));
-  let score = Math.min(90, hits.length * 22);
-  return Math.min(99, score);
+  return Math.min(99, hits.length * 22);
 }
 
 async function getCookies(response: Response, previous = ""): Promise<string> {
@@ -123,10 +124,7 @@ async function searchPortal(query: string, input: z.infer<typeof RequestSchema>,
       sort: "Bid-End-Date-Latest"
     }
   };
-  const body = new URLSearchParams({
-    payload: JSON.stringify(payload),
-    csrf_bd_gem_nk: session.csrf
-  });
+  const body = new URLSearchParams({ payload: JSON.stringify(payload), csrf_bd_gem_nk: session.csrf });
   const response = await fetch(SEARCH_URL, {
     method: "POST",
     headers: {
@@ -145,10 +143,7 @@ async function searchPortal(query: string, input: z.infer<typeof RequestSchema>,
   const cookie = await getCookies(response, session.cookie);
   if (response.status === 404) return { docs: [] as GemDoc[], cookie };
   if (!response.ok) throw new Error(`GeM search returned HTTP ${response.status}.`);
-  const data = await response.json() as {
-    code?: number | string;
-    response?: { response?: { docs?: GemDoc[] } };
-  };
+  const data = await response.json() as { code?: number | string; response?: { response?: { docs?: GemDoc[] } } };
   if (data.code === 404 || data.code === "404") return { docs: [] as GemDoc[], cookie };
   if (data.code !== 200) throw new Error("GeM returned an unexpected search response.");
   return { docs: data.response?.response?.docs ?? [], cookie };
@@ -156,12 +151,27 @@ async function searchPortal(query: string, input: z.infer<typeof RequestSchema>,
 
 export async function POST(request: NextRequest) {
   try {
-    const input = RequestSchema.parse(await request.json());
-    const queries = [...new Set([
-      ...input.categories.map(category => CATEGORY_QUERIES[category]),
-      ...input.keywords
-    ])].slice(0, 8);
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Please sign in to search using your business profile." }, { status: 401 });
 
+    const input = RequestSchema.parse(await request.json());
+    const { data: profile, error: profileError } = await supabase
+      .from("business_profiles")
+      .select("legal_name, operating_state, supply_categories")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    if (profileError) throw profileError;
+
+    const businessQueries = profileQueries(profile?.supply_categories ?? "");
+    if (!businessQueries.length) {
+      return NextResponse.json({
+        error: "Add the products or services your business supplies to your Business Profile before searching for matching bids.",
+        code: "BUSINESS_PROFILE_INCOMPLETE"
+      }, { status: 422 });
+    }
+
+    const queries = [...new Set([...businessQueries, ...input.keywords])].slice(0, 8);
     const session = await createSession();
     const byBid = new Map<string, Tender>();
     let cookie = session.cookie;
@@ -188,10 +198,11 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       source: "GeM BidPlus public bid listing",
       sourceUrl: ALL_BIDS_URL,
+      business: { name: profile?.legal_name ?? "", operatingState: profile?.operating_state ?? "" },
       searchedQueries: queries,
       resultCount: tenders.length,
       tenders,
-      disclaimer: "These are keyword-based discovery matches, not an eligibility assessment. Verify the live bid, corrigenda, specifications, delivery terms and qualification requirements on GeM before deciding to participate."
+      disclaimer: "These are keyword-based discovery matches based on your saved business supply categories and optional keywords. They are not an eligibility assessment. Verify the live bid, corrigenda, specifications, delivery terms and qualification requirements on GeM before deciding to participate."
     }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     if (error instanceof z.ZodError) {
