@@ -13,7 +13,6 @@ const CategorySchema = z.enum(["stationery", "office", "packaging", "computer", 
 const RequestSchema = z.object({
   categories: z.array(CategorySchema).min(1).max(5),
   keywords: z.array(z.string().trim().min(2).max(80)).max(5).default([]),
-  state: z.string().trim().min(2).max(100).default("Maharashtra"),
   dateFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   dateTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   bidType: z.enum(["all", "product", "service", "custom", "boq"]).default("all"),
@@ -76,11 +75,10 @@ function normalise(doc: GemDoc): Tender | null {
   };
 }
 
-function scoreTender(tender: Tender, queries: string[], state: string): number {
+function scoreTender(tender: Tender, queries: string[]): number {
   const haystack = [tender.category, tender.title, tender.department, tender.ministry].join(" ").toLowerCase();
   const hits = queries.filter(query => query.toLowerCase().split(/\s+/).some(term => term.length > 2 && haystack.includes(term)));
   let score = Math.min(90, hits.length * 22);
-  if (state && haystack.includes(state.toLowerCase())) score += 10;
   return Math.min(99, score);
 }
 
@@ -184,7 +182,7 @@ export async function POST(request: NextRequest) {
     }
 
     const tenders = [...byBid.values()]
-      .map(tender => ({ ...tender, relevanceScore: scoreTender(tender, tender.matchedQueries, input.state) }))
+      .map(tender => ({ ...tender, relevanceScore: scoreTender(tender, tender.matchedQueries) }))
       .sort((a, b) => b.relevanceScore - a.relevanceScore);
 
     return NextResponse.json({
