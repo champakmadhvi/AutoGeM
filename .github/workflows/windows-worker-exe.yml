@@ -1,0 +1,98 @@
+name: Build Windows GeM scraper executable
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "worker/gem-scraper/**"
+      - ".github/workflows/windows-worker-exe.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: worker/gem-scraper/package.json
+
+      - name: Prepare portable distribution
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/runtime, dist/app, dist/browsers | Out-Null
+          Copy-Item (Get-Command node).Source dist/runtime/node.exe
+          Copy-Item worker/gem-scraper/server.mjs dist/app/server.mjs
+          Copy-Item worker/gem-scraper/package.json dist/app/package.json
+
+      - name: Install worker dependencies
+        working-directory: dist/app
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Install portable Chromium
+        shell: pwsh
+        run: |
+          $env:PLAYWRIGHT_BROWSERS_PATH = (Resolve-Path dist/browsers).Path
+          npx --prefix dist/app playwright install chromium
+
+      - name: Build Windows launcher
+        shell: pwsh
+        run: |
+          npm install --global @yao-pkg/pkg@6.12.0
+          pkg worker/gem-scraper/launcher.cjs --targets node20-win-x64 --output dist/AutoGeM-GeM-Worker.exe
+
+      - name: Add setup and run instructions
+        shell: pwsh
+        run: |
+          @'
+          AutoGeM GeM Scraper Worker (Windows)
+          ====================================
+
+          1. Extract this complete ZIP to a permanent folder.
+          2. Open PowerShell in that folder.
+          3. Set a private bearer token:
+             $env:GEM_SCRAPER_WORKER_TOKEN = "replace-with-a-long-random-secret"
+          4. Optionally set a port (default 8080):
+             $env:PORT = "8080"
+          5. Start AutoGeM-GeM-Worker.exe.
+          6. Keep the terminal open while AutoGeM uses the worker.
+
+          Health check: http://localhost:8080/health
+
+          Configure Vercel server-side variables:
+          GEM_SCRAPER_WORKER_URL=https://your-public-worker-host
+          GEM_SCRAPER_WORKER_TOKEN=<same token>
+
+          The worker must be reachable by Vercel over HTTPS. A local Windows
+          executable is useful for testing, but localhost is not reachable by
+          the hosted AutoGeM production application unless securely exposed
+          through a suitable HTTPS tunnel or network gateway.
+
+          This worker only reads public GeM listings. It does not sign in,
+          solve CAPTCHA, submit bids, or bypass access controls.
+          '@ | Set-Content -Encoding utf8 dist/README-Windows.txt
+
+      - name: Package portable worker
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/* -DestinationPath AutoGeM-GeM-Worker-Windows.zip -CompressionLevel Optimal
+          Get-Item dist/AutoGeM-GeM-Worker.exe, AutoGeM-GeM-Worker-Windows.zip | Format-Table Name, Length
+
+      - name: Upload Windows executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: AutoGeM-GeM-Worker-Windows
+          path: |
+            dist/AutoGeM-GeM-Worker.exe
+            AutoGeM-GeM-Worker-Windows.zip
+          if-no-files-found: error
+          retention-days: 30
