@@ -40,7 +40,6 @@ function formatDate(value: string) {
 export default function TenderDiscoveryPage() {
   const [selected, setSelected] = useState<string[]>(["stationery", "office", "packaging", "computer", "housekeeping"]);
   const [keywords, setKeywords] = useState("printer cartridge, corrugated box, cleaning material");
-  const [state, setState] = useState("Maharashtra");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [bidType, setBidType] = useState("all");
@@ -69,7 +68,6 @@ export default function TenderDiscoveryPage() {
         body: JSON.stringify({
           categories: selected,
           keywords: keywordList,
-          state,
           dateFrom: dateFrom || undefined,
           dateTo: dateTo || undefined,
           bidType
@@ -95,7 +93,7 @@ export default function TenderDiscoveryPage() {
         <Link href="/" className="back-link"><ArrowLeft size={15}/> Workspace</Link>
         <div className="tender-kicker"><Sparkles size={14}/> BUSINESS-BASED DISCOVERY</div>
         <h1>Find bids that fit your business.</h1>
-        <p>Search public GeM BidPlus listings using the products you supply, your delivery region and bid deadlines.</p>
+        <p>Search public GeM BidPlus listings using the products and categories your business supplies.</p>
       </header>
 
       <section className="tender-search-panel">
@@ -115,7 +113,6 @@ export default function TenderDiscoveryPage() {
 
         <div className="tender-filter-grid">
           <label className="tender-field tender-keywords"><span>Extra keywords <small>(comma separated)</small></span><input value={keywords} onChange={event => setKeywords(event.target.value)} placeholder="e.g. A4 paper, toner cartridge, garbage bags"/></label>
-          <label className="tender-field"><span>Consignee / delivery state</span><select value={state} onChange={event => setState(event.target.value)}>{["Maharashtra", "Gujarat", "Karnataka", "Delhi", "Tamil Nadu", "Telangana", "Uttar Pradesh", "Rajasthan", "Other"].map(value => <option key={value}>{value}</option>)}</select></label>
           <label className="tender-field"><span>Bid type</span><select value={bidType} onChange={event => setBidType(event.target.value)}><option value="all">All bid types</option><option value="product">Product bids</option><option value="service">Service bids</option><option value="custom">Custom bids</option><option value="boq">BOQ bids</option></select></label>
           <label className="tender-field"><span>Deadline from</span><input type="date" value={dateFrom} onChange={event => setDateFrom(event.target.value)}/></label>
           <label className="tender-field"><span>Deadline to</span><input type="date" value={dateTo} onChange={event => setDateTo(event.target.value)}/></label>
