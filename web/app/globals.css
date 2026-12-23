@@ -5,6 +5,18 @@
 @media(max-width:1100px){.sidebar{width:220px}.main-area{padding:25px 22px}.content-grid{grid-template-columns:1fr}.metric-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:720px){.sidebar{display:none}.main-area{padding:20px 14px}.topbar h1{font-size:21px}.metric-grid{gap:8px}.metric-card{padding:12px}.form-grid{grid-template-columns:1fr}.span-two{grid-column:auto}.secure-banner{align-items:flex-start}.secure-banner a{font-size:0}.secure-banner a svg{font-size:initial}.footer{flex-direction:column;gap:5px}.content-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* Business-based tender discovery */
+.business-search-summary{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:13px 20px;padding:15px;border:1px solid #e5eaf0;border-radius:10px;background:#fbfcfe}
+.business-search-identity{display:flex;align-items:center;gap:10px;color:#5279ad}
+.business-search-identity b,.business-search-identity small{display:block}
+.business-search-identity b{font-size:12px;color:#304760}
+.business-search-identity small{font-size:10px;color:#8795a5;margin-top:4px}
+.business-search-categories{grid-column:1/-1}
+.field-caption{font-size:9px;font-weight:800;letter-spacing:.7px;color:#8795a5}
+.business-search-categories .query-chips{margin:8px 0 0}
+.profile-missing{font-size:11px;color:#a15a43;margin:8px 0 0}
+.business-search-summary>.portal-link{align-self:center}
+@media(max-width:620px){.business-search-summary{grid-template-columns:1fr}.business-search-categories{grid-column:auto}}
+
 .nav-button{text-decoration:none;width:100%}
 .tender-page{min-height:100vh;background:#f5f7fa;color:#15263d;padding:34px max(20px,calc((100vw - 1180px)/2)) 28px;font-family:'DM Sans',sans-serif}
 .tender-top{margin-bottom:22px}
