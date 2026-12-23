@@ -16,17 +16,30 @@ export default function CategoriesPage() {
   }
 
   async function save() {
-    const response = await fetch("/api/business/profile", {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        legalName: "UNCONFIRMED", organisationType: "other", businessRole: "trader_reseller",
-        registeredState: "UNCONFIRMED", registeredCity: "UNCONFIRMED", categories: selected,
-        brands: brands.split(",").map(value => value.trim()).filter(Boolean),
-        inventoryModel: inventory, hasOemAuthorisations: oem === "yes", ownerConfirmed: false
-      })
-    });
-    const data = await response.json();
-    setResult(data.error || "Draft validated.");
+    setResult("");
+    try {
+      const currentResponse = await fetch("/api/business-profile", { cache: "no-store" });
+      if (currentResponse.status === 401) { window.location.href = "/login"; return; }
+      const currentPayload = await currentResponse.json();
+      if (!currentResponse.ok) throw new Error(currentPayload.error || "Could not load your profile.");
+      const current = currentPayload.profile || {};
+      const response = await fetch("/api/business-profile", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          legal_name: current.legal_name || "",
+          organisation_type: current.organisation_type || "Private Limited Company",
+          gstin: current.gstin || "", pan: current.pan || "",
+          udyam_number: current.udyam_number || "",
+          operating_state: current.operating_state || "Maharashtra",
+          supply_categories: selected.join(", ")
+        })
+      });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not save categories.");
+      setResult("Supply categories saved to your private business profile.");
+    } catch (error) {
+      setResult(error instanceof Error ? error.message : "Could not save categories.");
+    }
   }
 
   return <main style={{ maxWidth: 920, margin: "40px auto", padding: 24, fontFamily: "Arial,sans-serif", color: "#1d3048" }}>
@@ -55,7 +68,7 @@ export default function CategoriesPage() {
         <option value="unknown">Not confirmed</option><option value="yes">Yes, documented</option><option value="no">No</option>
       </select>
       <p style={{ color: "#8492a3", fontSize: 11 }}>Only select documented authorisations. Some categories and tenders impose specific OEM conditions; reseller status alone does not satisfy them.</p>
-      <button disabled={selected.length === 0} onClick={save} style={{ marginTop: 12, padding: "11px 16px", background: "#2868d9", color: "white", border: 0, borderRadius: 7, cursor: "pointer" }}>Validate category draft <ArrowRight size={14} style={{ verticalAlign: "middle" }}/></button>
+      <button disabled={selected.length === 0} onClick={save} style={{ marginTop: 12, padding: "11px 16px", background: "#2868d9", color: "white", border: 0, borderRadius: 7, cursor: "pointer" }}>Save supply categories <ArrowRight size={14} style={{ verticalAlign: "middle" }}/></button>
       {result && <p role="status" style={{ color: "#a05c20", fontSize: 12 }}>{result}</p>}
     </section>
   </main>;
