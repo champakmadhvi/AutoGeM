@@ -27,10 +27,11 @@ Configure at least one server-only AI provider key:
 
 ## Supabase setup
 
-The migration is `supabase/migrations/202612230001_initial_schema.sql`. Apply it once in the target project's Supabase SQL Editor (or with Supabase CLI). It creates:
+Apply the migrations in `supabase/migrations/` in timestamp order (or use the Supabase CLI). The initial schema migration creates:
 - `business_profiles`, `supply_categories`, `tender_shortlists`, and `business_documents`
 - A private `business-documents` Storage bucket
 - Per-user RLS policies for all tables and Storage objects
+- Trigger-function execution restrictions, fixed search paths, and optimized ownership policies in the security-hardening migration
 
 Authentication uses Supabase Auth with the SSR cookie client. In Supabase Dashboard → Authentication → URL Configuration, set the production Site URL and add the deployed app's `/auth/callback` URL plus local development callback URL to the Redirect URLs allow-list. Enable email confirmation as desired. The login screen supports email/password registration, sign-in, and password reset.
 
