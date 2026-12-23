@@ -52,9 +52,11 @@ The dashboard business profile persists through the authenticated `/api/business
 
 ## Tender discovery
 
-The `/tenders` workspace loads the signed-in seller's saved `business_profiles.supply_categories` and uses those categories as the base queries for public ongoing bid listings on GeM BidPlus. Sellers can add temporary keywords and filter by bid type and deadline. The search API requires an authenticated Supabase session and reads only the caller's profile under RLS. It requests the public listing page to establish a session, then queries the portal's public search endpoint. No GeM login, password, OTP or CAPTCHA is used.
+The `/tenders` workspace loads the signed-in seller's saved `business_profiles.supply_categories` and combines those categories with optional product/service keywords. On search, the authenticated Node.js route launches a **headless Chromium** session using `@sparticuz/chromium` and `playwright-core` (serverless-compatible browser binaries). Chromium opens the public GeM BidPlus listing, reads the live page token, and makes same-origin searches using the browser-managed session cookies. Results are normalized, deduplicated by bid number, and ranked by keyword overlap.
 
-The endpoint is a public-facing portal implementation detail, not a stable published API contract. GeM may change its session token, response schema or request behavior. Verify results directly at https://bidplus.gem.gov.in/all-bids. AutoGeM normalizes public listing fields and ranks keyword overlap only; it does not determine legal eligibility or bid suitability.
+The browser runs on the Vercel server, not visibly on the seller's computer. The route is configured for up to 300 seconds; actual execution is still subject to the deployed Vercel plan's function duration, memory, and bundle limits. The search is capped at 20 result pages per query and can return a partial-result flag if the execution budget is reached. If GeM presents CAPTCHA/security verification, the route stops and asks the user to retry later; it does not solve or bypass verification.
+
+This uses GeM's public portal behavior, not a stable published API contract. GeM may change its token, markup, or response schema. Verify results directly at https://bidplus.gem.gov.in/all-bids. AutoGeM ranks keyword overlap only; it does not determine legal eligibility or bid suitability.
 
 Before participating, open the official bid document and verify requirements, dates, corrigenda, buyer terms, delivery locations and eligibility. AutoGeM does not submit bids.
 
