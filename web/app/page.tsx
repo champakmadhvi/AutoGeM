@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   Activity, ArrowUpRight, Bell, Bot, Building2, CheckCircle2, ChevronRight,
   CircleHelp, FileCheck2, FileText, FolderOpen, Gauge, LayoutDashboard,
@@ -31,8 +31,59 @@ export default function Home() {
   const [busy, setBusy] = useState(false);
   const [aiResult, setAiResult] = useState("");
   const [files, setFiles] = useState<File[]>([]);
+  const [profileStatus, setProfileStatus] = useState("Loading saved profile…");
+  const [userEmail, setUserEmail] = useState("");
   const [query, setQuery] = useState("");
   const completion = useMemo(() => Object.values(business).filter(Boolean).length / Object.keys(business).length * 100, [business]);
+
+  useEffect(() => {
+    let active = true;
+    Promise.all([
+      fetch("/api/business-profile", { cache: "no-store" }).then(async r => ({ response: r, data: await r.json() })),
+      fetch("/api/auth/me", { cache: "no-store" }).then(r => r.json())
+    ]).then(([profileResult, authResult]) => {
+      if (!active) return;
+      if (authResult.user?.email) setUserEmail(authResult.user.email);
+      if (profileResult.response.status === 401) { setProfileStatus("Sign in to save your business profile."); return; }
+      if (!profileResult.response.ok) throw new Error(profileResult.data.error || "Could not load profile.");
+      const p = profileResult.data.profile;
+      if (p) setBusiness({
+        name: p.legal_name || "", type: p.organisation_type || "Private Limited Company",
+        gstin: p.gstin || "", pan: p.pan || "", udyam: p.udyam_number || "",
+        state: p.operating_state || "Maharashtra", categories: p.supply_categories || ""
+      });
+      setProfileStatus(p ? "Saved profile loaded from Supabase." : "No saved profile yet.");
+    }).catch(() => { if (active) setProfileStatus("Could not load saved profile."); });
+    return () => { active = false; };
+  }, []);
+
+  async function saveProfile() {
+    setBusy(true);
+    try {
+      const response = await fetch("/api/business-profile", {
+        method: "PUT", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          legal_name: business.name, organisation_type: business.type, gstin: business.gstin,
+          pan: business.pan, udyam_number: business.udyam, operating_state: business.state,
+          supply_categories: business.categories
+        })
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Profile save failed.");
+      setProfileStatus("Profile saved securely to Supabase.");
+      setEvents(current => [{ id: crypto.randomUUID(), title: "Business profile saved", detail: "Your profile was saved to your private Supabase account.", time: "Now", state: "done" }, ...current]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Profile save failed.";
+      setProfileStatus(message);
+      setEvents(current => [{ id: crypto.randomUUID(), title: "Profile save needs attention", detail: message, time: "Now", state: "warning" }, ...current]);
+      if (message.toLowerCase().includes("sign in")) window.location.href = "/login";
+    } finally { setBusy(false); }
+  }
+
+  async function signOut() {
+    const response = await fetch("/api/auth/logout", { method: "POST" });
+    if (response.ok) window.location.href = "/login";
+  }
 
   async function runAnalysis() {
     if (!query.trim()) return;
@@ -67,7 +118,7 @@ export default function Home() {
         const payload = await response.json();
         if (!response.ok) throw new Error(payload.error || "Document upload failed.");
       }
-      setEvents(current => [{ id: crypto.randomUUID(), title: "Documents uploaded securely", detail: files.map(file => file.name).join(", ") + ". Stored in your private MongoDB GridFS vault.", time: "Now", state: "done" }, ...current]);
+      setEvents(current => [{ id: crypto.randomUUID(), title: "Documents uploaded securely", detail: files.map(file => file.name).join(", ") + ". Stored in your private Supabase document vault.", time: "Now", state: "done" }, ...current]);
       setFiles([]);
       setSection("Documents");
     } catch (error) {
@@ -95,7 +146,7 @@ export default function Home() {
     </aside>
 
     <section className="main-area">
-      <header className="topbar"><div><div className="breadcrumb">Workspace <ChevronRight size={13}/> {section}</div><h1>{section === "Overview" ? "Good afternoon. Let’s grow your GeM business." : section}</h1><p>One place to manage your GeM seller journey with AI assistance.</p></div><div className="top-actions"><a className="account-link" href="/login">Sign in / Account</a><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button><div className="avatar">B</div></div></header>
+      <header className="topbar"><div><div className="breadcrumb">Workspace <ChevronRight size={13}/> {section}</div><h1>{section === "Overview" ? "Good afternoon. Let’s grow your GeM business." : section}</h1><p>One place to manage your GeM seller journey with AI assistance.</p></div><div className="top-actions"><span className="account-link">{userEmail || "Account"}</span><button className="account-link" onClick={signOut}>Sign out</button><button className="icon-button" aria-label="Notifications"><Bell size={18}/></button><div className="avatar">B</div></div></header>
 
       <div className="secure-banner"><div className="secure-icon"><ShieldCheck size={19}/></div><div><b>Your GeM account stays under your control</b><p>Sign in directly on the official portal. AutoGeM never asks for your GeM password, OTP or CAPTCHA.</p></div><a href="https://gem.gov.in/" target="_blank" rel="noreferrer">Open GeM <ArrowUpRight size={14}/></a></div>
 
@@ -119,7 +170,7 @@ export default function Home() {
               <Field label="Operating state"><select value={business.state} onChange={e => setBusiness({ ...business, state: e.target.value })}><option>Maharashtra</option><option>Gujarat</option><option>Karnataka</option><option>Delhi</option><option>Other</option></select></Field>
               <div className="span-two"><Field label="Products / services you supply"><input value={business.categories} onChange={e => setBusiness({ ...business, categories: e.target.value })} placeholder="e.g. office stationery, IT equipment, facility services"/></Field></div>
             </div>
-            <div className="card-footer"><span><ShieldCheck size={14}/> Draft profile · Not yet saved to a database</span><button className="primary-button" onClick={() => setEvents(current => [{ id: crypto.randomUUID(), title: "Business profile draft updated", detail: "Review details and configure secure persistence before relying on this profile.", time: "Now", state: "done" }, ...current])}>Save draft <ChevronRight size={15}/></button></div>
+            <div className="card-footer"><span><ShieldCheck size={14}/> {profileStatus}</span><button className="primary-button" disabled={busy} onClick={saveProfile}>{busy ? "Saving…" : "Save profile"} <ChevronRight size={15}/></button></div>
           </section>
 
           <section className="card ai-card">
