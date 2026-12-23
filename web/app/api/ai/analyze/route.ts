@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { runTextTask } from "@/lib/ai/router";
+import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -20,6 +21,9 @@ const RequestSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
+    const supabase = await createClient();
+    const { data: { user }, error: authError } = await supabase.auth.getUser();
+    if (authError || !user) return NextResponse.json({ error: "Please sign in." }, { status: 401 });
     const body = RequestSchema.parse(await request.json());
     const prompt = [
       "You are AutoGeM, an AI assistant for Indian Government e-Marketplace sellers.",
@@ -27,7 +31,7 @@ export async function POST(request: NextRequest) {
       "Do not claim to access or change the user's GeM account. Do not invent portal rules, eligibility, certificates, business facts, prices or legal conclusions.",
       "When a fact is not supplied or sourced, label it UNKNOWN and ask for evidence. Cite exact source sections only when provided in input.",
       "Outputs are advisory drafts requiring user review. Never submit bids, publish catalogues, sign declarations or make financial/legal commitments.",
-      "Business context (unverified draft): " + JSON.stringify(body.business ?? {}),
+      "Business context (unverified draft; omit personal and tax identifiers): " + JSON.stringify({ name: body.business?.name, type: body.business?.type, udyam: body.business?.udyam, state: body.business?.state, categories: body.business?.categories }),
       "User task: " + body.task,
       "Give a structured, practical response with assumptions, missing evidence, risks and next steps."
     ].join("\n\n");
