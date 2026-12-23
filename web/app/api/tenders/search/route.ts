@@ -84,7 +84,7 @@ function scoreTender(tender: Tender, queries: string[]): number {
   return Math.min(99, hits.length * 22);
 }
 
-function extractDocs(data: unknown): GemDoc[] {
+function extractDocs(data: unknown): GemDoc[] | null {
   if (!data || typeof data !== "object") return [];
   const root = data as Record<string, any>;
   const candidates = [
@@ -93,7 +93,7 @@ function extractDocs(data: unknown): GemDoc[] {
     root?.docs,
     root?.data?.docs
   ];
-  return candidates.find(Array.isArray) ?? [];
+  return candidates.find(Array.isArray) ?? null;
 }
 
 async function readCsrfToken(page: import("playwright-core").Page): Promise<string> {
@@ -142,7 +142,8 @@ async function searchInBrowser(page: import("playwright-core").Page, query: stri
         "X-Requested-With": "XMLHttpRequest",
         "Accept": "application/json"
       },
-      body: body.toString()
+      body: body.toString(),
+      signal: AbortSignal.timeout(18000)
     });
     return { status: response.status, text: await response.text() };
   }, { payload, csrf });
@@ -164,7 +165,11 @@ async function searchInBrowser(page: import("playwright-core").Page, query: stri
   if (root?.code != null && root.code !== 200 && root.code !== "200") {
     throw new Error(`GeM rejected the search for "${query}" (response code ${String(root.code)}).`);
   }
-  return extractDocs(parsed);
+  const docs = extractDocs(parsed);
+  if (!docs) {
+    throw new Error(`GeM returned an unrecognized JSON structure for "${query}". The portal response format may have changed.`);
+  }
+  return docs;
 }
 
 async function launchBrowser() {
